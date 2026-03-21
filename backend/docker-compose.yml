@@ -1,0 +1,25 @@
+services:
+  emulators:
+    build:
+      context: ..
+      dockerfile: backend/docker/emulator.Dockerfile
+    volumes:
+      - ../firebase.json:/app/firebase.json:ro
+      - ../infrastructure/modules/storage/storage.rules:/app/infrastructure/modules/storage/storage.rules:ro
+      - ../infrastructure/modules/firestore/firestore.rules:/app/infrastructure/modules/firestore/firestore.rules:ro
+      - ../node_modules:/app/node_modules:ro
+      - ./dist:/app/backend/dist:ro
+      - ./node_modules:/app/backend/node_modules:ro
+      - ./package.json:/app/backend/package.json:ro
+    ports:
+      - "4000:4000"   # Emulator UI
+      - "5001:5001"   # Functions
+      - "8080:8080"   # Firestore
+      - "9099:9099"   # Auth
+      - "9199:9199"   # Storage
+    healthcheck:
+      test: ["CMD", "sh", "-c", "curl -f http://localhost:8080/ && curl -f http://localhost:5001/test-project/us-central1/api/healthcheck"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s

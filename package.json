@@ -1,0 +1,34 @@
+{
+  "name": "{{GITHUB_REPO}}",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently \"cd backend && pnpm run emulator\" \"cd frontend && pnpm run dev\"",
+    "build": "pnpm run build:frontend && pnpm run build:backend",
+    "build:frontend": "cd frontend && pnpm run build",
+    "build:backend": "cd backend && pnpm run build",
+    "test": "cd backend && pnpm test",
+    "test:integration": "cd backend && pnpm run test:integration",
+    "test:component": "cd backend && pnpm run test:component",
+    "test:all": "cd backend && pnpm run test:all",
+    "lint": "pnpm run lint:frontend && pnpm run lint:backend",
+    "lint:frontend": "cd frontend && pnpm exec eslint src/",
+    "lint:backend": "cd backend && pnpm exec eslint src/",
+    "format": "pnpm exec prettier --write \"frontend/src/**/*.{ts,tsx}\" \"backend/src/**/*.ts\"",
+    "typecheck": "pnpm run typecheck:frontend && pnpm run typecheck:backend",
+    "typecheck:frontend": "cd frontend && pnpm exec tsc --noEmit",
+    "typecheck:backend": "cd backend && pnpm exec tsc --noEmit",
+    "hooks": "pnpm exec pre-commit install --hook-type pre-commit --hook-type commit-msg",
+    "hooks:run": "pnpm exec pre-commit run --all-files",
+    "validate": "! grep -r '{{' --include='*.md' --include='*.json' --include='*.yaml' --include='*.yml' --include='*.tf' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' . --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.next --exclude-dir=dist --exclude='TEMPLATE_README.md' --exclude='.firebaserc' | grep -v 'pnpm exec' | grep -q '{{' || (echo 'ERROR: Unreplaced placeholders found:' && grep -r '{{' --include='*.md' --include='*.json' --include='*.yaml' --include='*.yml' --include='*.tf' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' . --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.next --exclude-dir=dist --exclude='TEMPLATE_README.md' --exclude='.firebaserc' | grep -v 'pnpm exec' && exit 1)"
+  },
+  "devDependencies": {
+    "concurrently": "9.2.1",
+    "firebase-tools": "15.11.0",
+    "prettier": "3.8.1",
+    "pre-commit": "1.2.2"
+  },
+  "packageManager": "pnpm@10.32.1",
+  "engines": {
+    "node": ">=22"
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"$CLAUDE_FILE_PATH\" in *.ts|*.tsx) cd \"$(echo \"$CLAUDE_FILE_PATH\" | sed 's|/src/.*|/|')\" && pnpm exec eslint --fix \"$CLAUDE_FILE_PATH\" 2>&1 | grep -E '(error|warning)' || true ;; esac"
+          },
+          {
+            "type": "command",
+            "command": "case \"$CLAUDE_FILE_PATH\" in *.ts|*.tsx) pnpm exec prettier --write \"$CLAUDE_FILE_PATH\" 2>/dev/null || true ;; esac"
+          },
+          {
+            "type": "command",
+            "command": "case \"$CLAUDE_FILE_PATH\" in *.tf) terraform fmt \"$CLAUDE_FILE_PATH\" 2>/dev/null || true ;; esac"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -q 'backend/src/domain/'; then if grep -qE '(firestore|@google-cloud|firebase)' \"$CLAUDE_FILE_PATH\" 2>/dev/null; then echo 'BLOCKED: Domain layer cannot import framework dependencies (Firestore, GCP SDK). Move to infrastructure/.'; exit 2; fi; fi"
+          },
+          {
+            "type": "command",
+            "command": "case \"$CLAUDE_FILE_PATH\" in *.ts|*.tsx) if grep -qE ': any[^A-Za-z]|: any$|as any' \"$CLAUDE_FILE_PATH\" 2>/dev/null; then echo 'BLOCKED: Do not use `any` type. Use a proper type or `unknown`.'; exit 2; fi ;; esac"
+          },
+          {
+            "type": "command",
+            "command": "case \"$CLAUDE_FILE_PATH\" in *.env.local|*.env.development|*.env.staging|*.env.production|*.env.dev|*.env.prod) echo 'BLOCKED: Only .env.example (committed) and .env (gitignored) are allowed. Do not create environment-specific .env files.'; exit 2 ;; esac"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -q 'backend/src/api/'; then if grep -qE 'req\\.body\\.' \"$CLAUDE_FILE_PATH\" 2>/dev/null && ! grep -qE '(z\\.|zod|schema|parse|safeParse)' \"$CLAUDE_FILE_PATH\" 2>/dev/null; then echo 'BLOCKED: API handlers must validate input with Zod. Do not access req.body directly.'; exit 2; fi; fi"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -q 'backend/src/infrastructure/firestore/'; then if grep -qE '\\.collection\\(' \"$CLAUDE_FILE_PATH\" 2>/dev/null && ! grep -qE 'withConverter' \"$CLAUDE_FILE_PATH\" 2>/dev/null && ! echo \"$CLAUDE_FILE_PATH\" | grep -q 'zodConverter'; then echo 'BLOCKED: Always use .withConverter() when accessing Firestore collections. See docs/firestore-schema.md.'; exit 2; fi; fi"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -q 'infrastructure/'; then if grep -qE 'roles/(owner|editor)' \"$CLAUDE_FILE_PATH\" 2>/dev/null; then echo 'BLOCKED: Do not use roles/owner or roles/editor. Use least-privilege roles (e.g., roles/datastore.user).'; exit 2; fi; fi"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -q 'backend/src/'; then cd backend && pnpm exec tsc --noEmit 2>&1 | tail -5 | grep -q 'error' && { echo 'TYPECHECK FAILED:'; pnpm exec tsc --noEmit 2>&1 | grep 'error TS' | head -10; exit 2; } || true; fi"
+          },
+          {
+            "type": "command",
+            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -q 'frontend/src/'; then cd frontend && pnpm exec tsc --noEmit 2>&1 | tail -5 | grep -q 'error' && { echo 'TYPECHECK FAILED:'; pnpm exec tsc --noEmit 2>&1 | grep 'error TS' | head -10; exit 2; } || true; fi"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "case \"$CLAUDE_COMMAND\" in *'git push'*) if echo \"$CLAUDE_COMMAND\" | grep -qE 'origin (main|develop)'; then echo 'BLOCKED: Cannot push directly to main or develop. Create a feature branch and PR.'; fi ;; esac"
+          },
+          {
+            "type": "command",
+            "command": "case \"$CLAUDE_COMMAND\" in *'--force'*|*'-f '*|*'--no-verify'*) echo 'BLOCKED: Force push and --no-verify are not allowed.' ;; esac"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "context7@claude-plugins-official": true,
+    "atlassian@claude-plugins-official": true,
+    "figma@claude-plugins-official": true
+  }
+}

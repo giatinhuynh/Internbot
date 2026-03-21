@@ -1,0 +1,18 @@
+[general]
+contrib=CT1
+ignore=B5,B6
+
+[title-max-length]
+line-length=72
+
+[title-must-not-contain-word]
+words=wip
+
+[title-match-regex]
+regex=^(feat|fix|refactor|chore|test|docs|perf|ci)(\(.+\))?: .+
+
+[body-max-line-length]
+line-length=72
+
+[body-min-length]
+min-length=0

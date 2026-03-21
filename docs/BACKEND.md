@@ -1,0 +1,262 @@
+# Backend
+
+Firebase Cloud Functions v2. Clean architecture — dependencies point inward.
+
+## Function Pattern
+
+- **HTTP routes** → single Express app behind `onRequest()` (fat lambda)
+- **Firestore triggers** → one function per trigger (thin lambda)
+- **Scheduled jobs** → one function per schedule (thin lambda)
+
+```
+src/index.ts                 Function exports (api + triggers)
+src/api/
+  ├── app.ts                 Express app — all HTTP routes registered here
+  ├── schemas/               API request/response Zod schemas
+  ├── healthcheck.ts         Route handler (authN, validate, delegate)
+  └── middleware/auth.ts     Firebase Auth middleware (req.user)
+src/application/             Use cases — commands/ + queries/ (authZ + business logic)
+src/domain/                  Entities, value objects, repo interfaces (pure TS, no Zod)
+src/infrastructure/
+  ├── firestore/
+  │   ├── schemas/           Firestore document Zod schemas + converters
+  │   └── firestoreClient.ts
+  ├── auth/
+  ├── storage/
+  └── config/
+src/triggers/                Firestore event-triggered functions
+```
+
+Handlers are thin — validate input with Zod, delegate to application layer, format response. Business logic lives in `application/`.
+
+## Adding a Route
+
+Use the `/add-route` skill. Creates handler + registers in `app.ts` + writes test.
+
+## Rules
+
+- Every handler validates input with Zod before processing
+- Every Firestore query filters by `organisationId`
+- Every Firestore collection uses `.withConverter()` — never raw access
+- Every Firestore document includes `_schemaVersion`
+- Domain layer imports nothing from infrastructure or Firebase SDK
+- Protected routes use `authMiddleware` — accesses decoded token via `req.user`
+- Auto-generated Firestore document IDs only
+- Schema evolution via lazy migration (see [docs/firestore-schema.md](firestore-schema.md))
+
+## Unit of Work & Repositories
+
+Every command receives a `UnitOfWork`. The UoW wraps a Firestore transaction and provides repos that share it. Auto-commits on success, auto-rollbacks on failure — no manual `commit()`.
+
+### Domain interfaces
+
+```typescript
+// domain/repositories/unitOfWork.ts
+export interface UnitOfWork {
+  run<T>(fn: (repos: Repos) => Promise<T>): Promise<T>;
+}
+
+export interface Repos {
+  userRepo: UserRepository;
+  // add repos as the app grows
+}
+```
+
+```typescript
+// domain/repositories/userRepository.ts
+export interface UserRepository {
+  create(data: CreateUserInput): Promise<User>;
+  findById(id: string): Promise<User | null>;
+}
+```
+
+### Infrastructure implementation
+
+```typescript
+// infrastructure/firestore/firestoreUnitOfWork.ts
+import { db } from './firestoreClient';
+import { createUserRepository } from './userRepository';
+import type { UnitOfWork } from '../../domain/repositories/unitOfWork';
+
+export function createUnitOfWork(): UnitOfWork {
+  return {
+    run: (fn) => db.runTransaction(async (tx) => {
+      return fn({
+        userRepo: createUserRepository(tx),
+      });
+    }),
+  };
+}
+```
+
+```typescript
+// infrastructure/firestore/userRepository.ts
+import { Transaction } from 'firebase-admin/firestore';
+import { db } from './firestoreClient';
+import type { UserRepository } from '../../domain/repositories/userRepository';
+
+export function createUserRepository(tx: Transaction): UserRepository {
+  const col = db.collection('users').withConverter(userConverter);
+  return {
+    async create(data) {
+      const ref = col.doc();
+      tx.set(ref, data);
+      return { ...data, id: ref.id };
+    },
+    async findById(id) {
+      const ref = col.doc(id);
+      const snap = await tx.get(ref);
+      return snap.exists ? snap.data()! : null;
+    },
+  };
+}
+```
+
+### Usage in commands
+
+```typescript
+// application/commands/createUser.ts
+import type { UnitOfWork } from '../../domain/repositories/unitOfWork';
+import { ForbiddenError } from '../../domain/errors';
+
+export async function createUser(input: CreateUserInput, uow: UnitOfWork) {
+  return uow.run(async ({ userRepo }) => {
+    if (input.callerRole !== 'admin') throw new ForbiddenError();
+    return userRepo.create(input);
+  });
+}
+```
+
+```typescript
+// application/commands/enrollStudent.ts — multi-repo example
+export async function enrollStudent(input: EnrollInput, uow: UnitOfWork) {
+  return uow.run(async ({ studentRepo, courseRepo }) => {
+    const course = await courseRepo.findById(input.courseId);
+    if (!course) throw new NotFoundError('Course not found');
+    if (course.enrolled >= course.capacity) throw new ConflictError('Full');
+    await courseRepo.incrementEnrolled(input.courseId);
+    await studentRepo.addCourse(input.studentId, input.courseId);
+  });
+}
+```
+
+### Wiring in route handlers
+
+```typescript
+// api/createUser.ts
+import { createUnitOfWork } from '../infrastructure/firestore/firestoreUnitOfWork';
+
+const result = await createUser(input, createUnitOfWork());
+```
+
+### Firestore transaction rules
+
+- Auto-commits on success, auto-retries on contention (up to 5x), auto-rollbacks on failure
+- Max 500 writes per transaction
+- All reads must come before writes inside `runTransaction()`
+
+## Testing
+
+### Test Levels
+
+| Level | File pattern | What it tests | Needs Docker |
+|---|---|---|---|
+| Unit | `*.test.ts` | Domain logic, validation, Express routes via supertest | No |
+| Integration | `*.integration.test.ts` | Application layer through real emulators (Firestore, Auth) | Yes |
+| Component | `*.component.test.ts` | Full API through Functions emulator | Yes |
+
+### Test Structure
+
+```
+backend/src/
+├── api/__tests__/
+│   ├── healthcheck.test.ts              # supertest against Express app
+│   └── healthcheck.component.test.ts    # fetch against Functions emulator
+├── application/commands/__tests__/      # Integration (emulator)
+├── application/queries/__tests__/       # Integration (emulator)
+├── domain/entities/__tests__/           # Unit (pure logic)
+├── infrastructure/firestore/__tests__/  # Integration (emulator)
+├── triggers/__tests__/                  # Unit (fabricated CloudEvent)
+└── test-utils/
+    ├── emulatorHelpers.ts               # randomId() for test isolation
+    └── globalSetup.ts                   # Verify emulator is reachable
+```
+
+### Unit: Route Tests
+
+Test Express routes via supertest — fast, no Docker needed:
+
+```typescript
+import { describe, it, expect } from 'vitest';
+import request from 'supertest';
+import { app } from '../app';
+
+describe('GET /healthcheck', () => {
+  it('returns 200 with status ok', async () => {
+    const res = await request(app).get('/healthcheck');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ status: 'ok' });
+  });
+});
+```
+
+### Integration Tests
+
+Application layer down through real emulators. Name them `*.integration.test.ts`.
+
+Use `randomId()` for isolation — no clearing state:
+
+```typescript
+import { describe, it, expect } from 'vitest';
+import { randomId } from '../../test-utils/emulatorHelpers';
+
+describe('UserRepository', () => {
+  it('saves and retrieves a user', async () => {
+    const orgId = randomId();
+    const userId = randomId();
+    // seed data with unique IDs, call application layer, assert result
+  });
+});
+```
+
+### Component Tests
+
+Full API through the Functions emulator. Name them `*.component.test.ts`:
+
+```typescript
+import { describe, it, expect } from 'vitest';
+
+const FUNCTIONS_URL = 'http://localhost:5001/test-project/us-central1';
+
+describe('Component: GET /api/healthcheck', () => {
+  it('returns 200 with status ok through the Functions emulator', async () => {
+    const res = await fetch(`${FUNCTIONS_URL}/api/healthcheck`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string };
+    expect(body).toEqual({ status: 'ok' });
+  });
+});
+```
+
+### Docker Emulators
+
+Firebase emulators run in Docker via `backend/docker-compose.yml`:
+
+| Service | Port |
+|---|---|
+| Emulator UI | 4000 |
+| Functions | 5001 |
+| Firestore | 8080 |
+| Auth | 9099 |
+| Storage | 9199 |
+
+## Commands
+
+```bash
+cd backend && pnpm run build            # Compile TS
+cd backend && pnpm test                 # Unit tests
+cd backend && pnpm run test:integration # Integration tests (Docker)
+cd backend && pnpm run test:component   # Component tests (Docker)
+cd backend && pnpm run test:all         # All tests
+cd backend && pnpm exec tsc --noEmit    # Type check
+```

@@ -1,0 +1,37 @@
+{
+  "name": "{{GITHUB_REPO}}-backend",
+  "private": true,
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "dev": "tsc -p tsconfig.build.json --watch",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:integration": "docker compose up -d --wait && FIRESTORE_EMULATOR_HOST=localhost:8080 FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 vitest run --config vitest.integration.config.ts; docker compose down",
+    "test:component": "tsc -p tsconfig.build.json && docker compose up -d --wait && vitest run --config vitest.component.config.ts; docker compose down",
+    "test:all": "vitest run && tsc -p tsconfig.build.json && docker compose up -d --wait && FIRESTORE_EMULATOR_HOST=localhost:8080 FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 vitest run --config vitest.integration.config.ts && vitest run --config vitest.component.config.ts; EXIT=$?; docker compose down; exit $EXIT",
+    "emulator": "tsc -p tsconfig.build.json && docker compose up",
+    "emulator:down": "docker compose down",
+    "lint": "eslint src/"
+  },
+  "dependencies": {
+    "cors": "2.8.6",
+    "express": "5.2.1",
+    "firebase-admin": "13.7.0",
+    "firebase-functions": "7.2.2",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/cors": "2.8.19",
+    "@types/express": "5.0.6",
+    "@types/node": "25.5.0",
+    "@types/supertest": "6.0.3",
+    "eslint": "10.1.0",
+    "firebase-functions-test": "3.4.1",
+    "supertest": "7.2.2",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.57.1",
+    "vitest": "4.1.0"
+  }
+}
