@@ -5,6 +5,7 @@ Use when adding a new environment variable to the project.
 ## Backend Variable — Update 5 Places
 
 1. **`backend/.env.example`** — add with placeholder:
+
    ```
    NEW_VAR=placeholder
    ```
@@ -12,21 +13,25 @@ Use when adding a new environment variable to the project.
 2. **`backend/.env`** — add with local value (do not commit this file)
 
 3. **`backend/src/infrastructure/config/env.ts`** — add to the Zod schema:
+
    ```typescript
    const envSchema = z.object({
      // ... existing fields
-     NEW_VAR: z.string().default('default-value'),
+     NEW_VAR: z.string().default("default-value"),
    });
    ```
 
 4. **`infrastructure/variables.tf`** — declare variable:
+
    ```hcl
    variable "new_var" {
      description = "Description of what this variable does"
      type        = string
    }
    ```
-   Reference in `modules/cloud-functions/main.tf`:
+
+   Reference in `infrastructure/modules/cloud-functions/main.tf` (uncomment `environment_variables` block if first variable):
+
    ```hcl
    environment_variables = {
      NEW_VAR = var.new_var
@@ -52,11 +57,13 @@ Use when adding a new environment variable to the project.
 ## Secrets
 
 Use GitHub Secrets instead of variables:
+
 ```bash
 gh secret set NEW_SECRET --env dev --body "secret-value"
 ```
 
 ## Do NOT
+
 - Create `.env.local`, `.env.development`, `.env.production`, or any `.env.*` variant
 - Only `.env.example` (committed) and `.env` (gitignored) exist per package
 - Commit `.env` files
