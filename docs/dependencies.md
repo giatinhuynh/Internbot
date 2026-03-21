@@ -29,7 +29,7 @@ pnpm add <package>
 
 ### Dev dependencies (root)
 
-Shared tooling (Prettier, pre-commit) lives in the root:
+Shared tooling (Prettier, Lefthook, Commitlint) lives in the root:
 
 ```bash
 pnpm add -D <package>

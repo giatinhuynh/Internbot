@@ -10,7 +10,7 @@
 - [Firebase CLI](https://firebase.google.com/docs/cli) (`npm install -g firebase-tools`)
 - Terraform >= 1.10
 - [tflint](https://github.com/terraform-linters/tflint)
-- [pre-commit](https://pre-commit.com/)
+- [gitleaks](https://github.com/gitleaks/gitleaks)
 
 ## Getting Started
 
@@ -22,7 +22,7 @@ pnpm install
 cp frontend/.env.example frontend/.env
 cp backend/.env.example backend/.env
 
-# Install pre-commit hooks
+# Install git hooks (auto-installed on pnpm install)
 pnpm run hooks
 
 # Start development (frontend + emulators via Docker)
@@ -56,33 +56,33 @@ pnpm run typecheck        # tsc --noEmit
 pnpm run emulator         # Start emulators (Docker)
 pnpm run emulator:down    # Stop emulators
 pnpm run validate         # Check for unreplaced {{placeholders}}
-pnpm run hooks            # Install pre-commit hooks
+pnpm run hooks            # Install git hooks (Lefthook)
 ```
 
 ## Git Workflow
 
 This project uses **Gitflow**. See [docs/git-workflow.md](docs/git-workflow.md) for details.
 
-| Branch | Purpose |
-|---|---|
-| `main` | Production |
-| `develop` | Integration |
-| `feature/*` | New features → `develop` |
+| Branch      | Purpose                           |
+| ----------- | --------------------------------- |
+| `main`      | Production                        |
+| `develop`   | Integration                       |
+| `feature/*` | New features → `develop`          |
 | `release/*` | Release prep → `main` + `develop` |
-| `hotfix/*` | Urgent fixes → `main` + `develop` |
+| `hotfix/*`  | Urgent fixes → `main` + `develop` |
 
 ## Documentation
 
-| Topic | Link |
-|---|---|
-| Architecture | [ARCHITECTURE.md](ARCHITECTURE.md) |
-| Backend | [docs/BACKEND.md](docs/BACKEND.md) |
-| Frontend | [docs/FRONTEND.md](docs/FRONTEND.md) |
-| Infrastructure | [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md) |
-| Security | [docs/SECURITY.md](docs/SECURITY.md) |
-| Git workflow | [docs/git-workflow.md](docs/git-workflow.md) |
-| CI/CD | [docs/ci-cd.md](docs/ci-cd.md) |
-| Env vars | [docs/env-vars.md](docs/env-vars.md) |
-| Testing | [docs/testing.md](docs/testing.md) |
-| Dependencies | [docs/dependencies.md](docs/dependencies.md) |
+| Topic            | Link                                                 |
+| ---------------- | ---------------------------------------------------- |
+| Architecture     | [ARCHITECTURE.md](ARCHITECTURE.md)                   |
+| Backend          | [docs/BACKEND.md](docs/BACKEND.md)                   |
+| Frontend         | [docs/FRONTEND.md](docs/FRONTEND.md)                 |
+| Infrastructure   | [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md)     |
+| Security         | [docs/SECURITY.md](docs/SECURITY.md)                 |
+| Git workflow     | [docs/git-workflow.md](docs/git-workflow.md)         |
+| CI/CD            | [docs/ci-cd.md](docs/ci-cd.md)                       |
+| Env vars         | [docs/env-vars.md](docs/env-vars.md)                 |
+| Testing          | [docs/testing.md](docs/testing.md)                   |
+| Dependencies     | [docs/dependencies.md](docs/dependencies.md)         |
 | Firestore schema | [docs/firestore-schema.md](docs/firestore-schema.md) |

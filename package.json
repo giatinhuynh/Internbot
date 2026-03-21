@@ -17,15 +17,22 @@
     "typecheck": "pnpm run typecheck:frontend && pnpm run typecheck:backend",
     "typecheck:frontend": "cd frontend && pnpm exec tsc --noEmit",
     "typecheck:backend": "cd backend && pnpm exec tsc --noEmit",
-    "hooks": "pnpm exec pre-commit install --hook-type pre-commit --hook-type commit-msg",
-    "hooks:run": "pnpm exec pre-commit run --all-files",
+    "hooks": "pnpm exec lefthook install",
+    "hooks:run": "pnpm exec lefthook run pre-commit",
     "validate": "! grep -r '{{' --include='*.md' --include='*.json' --include='*.yaml' --include='*.yml' --include='*.tf' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' . --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.next --exclude-dir=dist --exclude='TEMPLATE_README.md' --exclude='.firebaserc' | grep -v 'pnpm exec' | grep -q '{{' || (echo 'ERROR: Unreplaced placeholders found:' && grep -r '{{' --include='*.md' --include='*.json' --include='*.yaml' --include='*.yml' --include='*.tf' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' . --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.next --exclude-dir=dist --exclude='TEMPLATE_README.md' --exclude='.firebaserc' | grep -v 'pnpm exec' && exit 1)"
   },
   "devDependencies": {
     "concurrently": "9.2.1",
     "firebase-tools": "15.11.0",
     "prettier": "3.8.1",
-    "pre-commit": "1.2.2"
+    "@commitlint/cli": "^19.0.0",
+    "@commitlint/config-conventional": "^19.0.0",
+    "lefthook": "^1.11.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "lefthook"
+    ]
   },
   "packageManager": "pnpm@10.32.1",
   "engines": {

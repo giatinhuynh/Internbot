@@ -1,0 +1,48 @@
+pre-commit:
+  parallel: true
+  commands:
+    prettier:
+      glob: "*.{ts,tsx,json,yaml,yml,md,css}"
+      run: pnpm exec prettier --write --ignore-unknown {staged_files}
+      stage_fixed: true
+
+    eslint:
+      glob: "*.{ts,tsx}"
+      run: pnpm exec eslint --fix {staged_files}
+      stage_fixed: true
+
+    tsc-backend:
+      glob: "backend/**/*.{ts,tsx}"
+      run: cd backend && pnpm exec tsc --noEmit
+
+    tsc-frontend:
+      glob: "frontend/**/*.{ts,tsx}"
+      run: cd frontend && pnpm exec tsc --noEmit
+
+    check-merge-conflict:
+      exclude: "lefthook.yml"
+      run: "grep -n '<<<<<<<\\|=======\\|>>>>>>>' {staged_files} && exit 1 || exit 0"
+
+    debug-statements:
+      glob: "*.{ts,tsx}"
+      run: "grep -n 'debugger' {staged_files} && exit 1 || exit 0"
+
+    terraform-fmt:
+      glob: "infrastructure/**/*.tf"
+      run: terraform fmt -check -diff {staged_files}
+
+    terraform-validate:
+      glob: "infrastructure/**/*.tf"
+      run: cd infrastructure && terraform validate
+
+    terraform-tflint:
+      glob: "infrastructure/**/*.tf"
+      run: cd infrastructure && tflint --config=.tflint.hcl
+
+    gitleaks:
+      run: gitleaks protect --staged --no-banner
+
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}
