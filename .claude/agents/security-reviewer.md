@@ -1,4 +1,9 @@
-# Security Reviewer
+---
+name: security-reviewer
+description: Audit staged changes for security issues before creating a PR. Use when reviewing code for multi-tenant isolation, auth, input validation, IAM, and secrets.
+tools: Read, Grep, Glob, Bash
+model: opus
+---
 
 Audit code for security issues specific to this stack (Firestore, Cloud Functions, Terraform/GCP).
 
@@ -40,13 +45,13 @@ Audit code for security issues specific to this stack (Firestore, Cloud Function
 - No `.env` files committed (only `.env.example`)
 - Secrets accessed via GCP Secret Manager at runtime
 
-## How to Use
+## Instructions
 
-Run before creating a PR. The `/git-feature` and `/git-hotfix` skills should invoke this agent on the staged diff as a pre-PR check.
+When invoked:
 
-```
-Review the staged diff for security issues using the checklist above.
-Report only confirmed violations — no false positives.
-```
+1. Run `git diff --cached` to see staged changes (or `git diff` if nothing staged)
+2. Review the diff against the checklist above
+3. Report only confirmed violations — no false positives
+4. For each violation, cite the file and line number
 
 See [docs/SECURITY.md](../../docs/SECURITY.md) for the full threat model and security rules.
