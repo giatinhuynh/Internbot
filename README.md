@@ -71,6 +71,31 @@ This project uses **Gitflow**. See [docs/git-workflow.md](docs/git-workflow.md) 
 | `release/*` | Release prep → `main` + `develop` |
 | `hotfix/*`  | Urgent fixes → `main` + `develop` |
 
+## Claude Code Setup
+
+This project includes a Claude Code harness with agents, skills, and MCP plugins pre-configured in `.claude/`.
+
+### MCP Plugins
+
+Run `/mcp` in Claude Code to configure and authenticate each plugin:
+
+| Plugin    | Purpose                          | Auth                    |
+| --------- | -------------------------------- | ----------------------- |
+| Context7  | Up-to-date library documentation | No auth required        |
+| Atlassian | Jira/Confluence integration      | Authenticate via `/mcp` |
+| Figma     | Design-to-code workflows         | Authenticate via `/mcp` |
+
+### Available Skills
+
+| Skill            | Description                |
+| ---------------- | -------------------------- |
+| `/git-feature`   | Create feature branch + PR |
+| `/git-hotfix`    | Create hotfix branch       |
+| `/git-release`   | Create release             |
+| `/add-route`     | Add HTTP route             |
+| `/evolve-schema` | Evolve Firestore schema    |
+| `/add-env-var`   | Add environment variable   |
+
 ## Documentation
 
 | Topic            | Link                                                 |
