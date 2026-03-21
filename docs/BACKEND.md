@@ -42,7 +42,7 @@ Use the `/add-route` skill. Creates handler + registers in `app.ts` + writes tes
 - Domain layer imports nothing from infrastructure or Firebase SDK
 - Protected routes use `authMiddleware` — accesses decoded token via `req.user`
 - Auto-generated Firestore document IDs only
-- Schema evolution via lazy migration (see [docs/firestore-schema.md](firestore-schema.md))
+- Schema evolution via lazy migration (see [FIRESTORE-SCHEMA.md](FIRESTORE-SCHEMA.md))
 
 ## Unit of Work & Repositories
 
@@ -74,29 +74,30 @@ export interface UserRepository {
 
 ```typescript
 // infrastructure/firestore/firestoreUnitOfWork.ts
-import { db } from './firestoreClient';
-import { createUserRepository } from './userRepository';
-import type { UnitOfWork } from '../../domain/repositories/unitOfWork';
+import { db } from "./firestoreClient";
+import { createUserRepository } from "./userRepository";
+import type { UnitOfWork } from "../../domain/repositories/unitOfWork";
 
 export function createUnitOfWork(): UnitOfWork {
   return {
-    run: (fn) => db.runTransaction(async (tx) => {
-      return fn({
-        userRepo: createUserRepository(tx),
-      });
-    }),
+    run: (fn) =>
+      db.runTransaction(async (tx) => {
+        return fn({
+          userRepo: createUserRepository(tx),
+        });
+      }),
   };
 }
 ```
 
 ```typescript
 // infrastructure/firestore/userRepository.ts
-import { Transaction } from 'firebase-admin/firestore';
-import { db } from './firestoreClient';
-import type { UserRepository } from '../../domain/repositories/userRepository';
+import { Transaction } from "firebase-admin/firestore";
+import { db } from "./firestoreClient";
+import type { UserRepository } from "../../domain/repositories/userRepository";
 
 export function createUserRepository(tx: Transaction): UserRepository {
-  const col = db.collection('users').withConverter(userConverter);
+  const col = db.collection("users").withConverter(userConverter);
   return {
     async create(data) {
       const ref = col.doc();
@@ -116,12 +117,12 @@ export function createUserRepository(tx: Transaction): UserRepository {
 
 ```typescript
 // application/commands/createUser.ts
-import type { UnitOfWork } from '../../domain/repositories/unitOfWork';
-import { ForbiddenError } from '../../domain/errors';
+import type { UnitOfWork } from "../../domain/repositories/unitOfWork";
+import { ForbiddenError } from "../../domain/errors";
 
 export async function createUser(input: CreateUserInput, uow: UnitOfWork) {
   return uow.run(async ({ userRepo }) => {
-    if (input.callerRole !== 'admin') throw new ForbiddenError();
+    if (input.callerRole !== "admin") throw new ForbiddenError();
     return userRepo.create(input);
   });
 }
@@ -132,8 +133,8 @@ export async function createUser(input: CreateUserInput, uow: UnitOfWork) {
 export async function enrollStudent(input: EnrollInput, uow: UnitOfWork) {
   return uow.run(async ({ studentRepo, courseRepo }) => {
     const course = await courseRepo.findById(input.courseId);
-    if (!course) throw new NotFoundError('Course not found');
-    if (course.enrolled >= course.capacity) throw new ConflictError('Full');
+    if (!course) throw new NotFoundError("Course not found");
+    if (course.enrolled >= course.capacity) throw new ConflictError("Full");
     await courseRepo.incrementEnrolled(input.courseId);
     await studentRepo.addCourse(input.studentId, input.courseId);
   });
@@ -144,7 +145,7 @@ export async function enrollStudent(input: EnrollInput, uow: UnitOfWork) {
 
 ```typescript
 // api/createUser.ts
-import { createUnitOfWork } from '../infrastructure/firestore/firestoreUnitOfWork';
+import { createUnitOfWork } from "../infrastructure/firestore/firestoreUnitOfWork";
 
 const result = await createUser(input, createUnitOfWork());
 ```
@@ -159,11 +160,11 @@ const result = await createUser(input, createUnitOfWork());
 
 ### Test Levels
 
-| Level | File pattern | What it tests | Needs Docker |
-|---|---|---|---|
-| Unit | `*.test.ts` | Domain logic, validation, Express routes via supertest | No |
-| Integration | `*.integration.test.ts` | Application layer through real emulators (Firestore, Auth) | Yes |
-| Component | `*.component.test.ts` | Full API through Functions emulator | Yes |
+| Level       | File pattern            | What it tests                                              | Needs Docker |
+| ----------- | ----------------------- | ---------------------------------------------------------- | ------------ |
+| Unit        | `*.test.ts`             | Domain logic, validation, Express routes via supertest     | No           |
+| Integration | `*.integration.test.ts` | Application layer through real emulators (Firestore, Auth) | Yes          |
+| Component   | `*.component.test.ts`   | Full API through Functions emulator                        | Yes          |
 
 ### Test Structure
 
@@ -187,15 +188,15 @@ backend/src/
 Test Express routes via supertest — fast, no Docker needed:
 
 ```typescript
-import { describe, it, expect } from 'vitest';
-import request from 'supertest';
-import { app } from '../app';
+import { describe, it, expect } from "vitest";
+import request from "supertest";
+import { app } from "../app";
 
-describe('GET /healthcheck', () => {
-  it('returns 200 with status ok', async () => {
-    const res = await request(app).get('/healthcheck');
+describe("GET /healthcheck", () => {
+  it("returns 200 with status ok", async () => {
+    const res = await request(app).get("/healthcheck");
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect(res.body).toEqual({ status: "ok" });
   });
 });
 ```
@@ -207,11 +208,11 @@ Application layer down through real emulators. Name them `*.integration.test.ts`
 Use `randomId()` for isolation — no clearing state:
 
 ```typescript
-import { describe, it, expect } from 'vitest';
-import { randomId } from '../../test-utils/emulatorHelpers';
+import { describe, it, expect } from "vitest";
+import { randomId } from "../../test-utils/emulatorHelpers";
 
-describe('UserRepository', () => {
-  it('saves and retrieves a user', async () => {
+describe("UserRepository", () => {
+  it("saves and retrieves a user", async () => {
     const orgId = randomId();
     const userId = randomId();
     // seed data with unique IDs, call application layer, assert result
@@ -224,16 +225,16 @@ describe('UserRepository', () => {
 Full API through the Functions emulator. Name them `*.component.test.ts`:
 
 ```typescript
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect } from "vitest";
 
-const FUNCTIONS_URL = 'http://localhost:5001/test-project/us-central1';
+const FUNCTIONS_URL = "http://localhost:5001/test-project/us-central1";
 
-describe('Component: GET /api/healthcheck', () => {
-  it('returns 200 with status ok through the Functions emulator', async () => {
+describe("Component: GET /api/healthcheck", () => {
+  it("returns 200 with status ok through the Functions emulator", async () => {
     const res = await fetch(`${FUNCTIONS_URL}/api/healthcheck`);
     expect(res.status).toBe(200);
     const body = (await res.json()) as { status: string };
-    expect(body).toEqual({ status: 'ok' });
+    expect(body).toEqual({ status: "ok" });
   });
 });
 ```
@@ -242,13 +243,13 @@ describe('Component: GET /api/healthcheck', () => {
 
 Firebase emulators run in Docker via `backend/docker-compose.yml`:
 
-| Service | Port |
-|---|---|
+| Service     | Port |
+| ----------- | ---- |
 | Emulator UI | 4000 |
-| Functions | 5001 |
-| Firestore | 8080 |
-| Auth | 9099 |
-| Storage | 9199 |
+| Functions   | 5001 |
+| Firestore   | 8080 |
+| Auth        | 9099 |
+| Storage     | 9199 |
 
 ## Commands
 

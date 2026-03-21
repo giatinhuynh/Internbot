@@ -61,7 +61,7 @@ pnpm run hooks            # Install git hooks (Lefthook)
 
 ## Git Workflow
 
-This project uses **Gitflow**. See [docs/git-workflow.md](docs/git-workflow.md) for details.
+This project uses **Gitflow**. See [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md) for details.
 
 | Branch      | Purpose                           |
 | ----------- | --------------------------------- |
@@ -105,9 +105,9 @@ Run `/mcp` in Claude Code to configure and authenticate each plugin:
 | Frontend         | [docs/FRONTEND.md](docs/FRONTEND.md)                 |
 | Infrastructure   | [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md)     |
 | Security         | [docs/SECURITY.md](docs/SECURITY.md)                 |
-| Git workflow     | [docs/git-workflow.md](docs/git-workflow.md)         |
-| CI/CD            | [docs/ci-cd.md](docs/ci-cd.md)                       |
-| Env vars         | [docs/env-vars.md](docs/env-vars.md)                 |
-| Testing          | [docs/testing.md](docs/testing.md)                   |
-| Dependencies     | [docs/dependencies.md](docs/dependencies.md)         |
-| Firestore schema | [docs/firestore-schema.md](docs/firestore-schema.md) |
+| Git workflow     | [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md)         |
+| CI/CD            | [docs/CI-CD.md](docs/CI-CD.md)                       |
+| Env vars         | [docs/ENV-VARS.md](docs/ENV-VARS.md)                 |
+| Testing          | [docs/TESTING.md](docs/TESTING.md)                   |
+| Dependencies     | [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)         |
+| Firestore schema | [docs/FIRESTORE-SCHEMA.md](docs/FIRESTORE-SCHEMA.md) |

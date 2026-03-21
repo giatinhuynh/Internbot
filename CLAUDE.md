@@ -43,9 +43,9 @@ pnpm run hooks            # Install git hooks (Lefthook)
 | [docs/FRONTEND.md](docs/FRONTEND.md)                 | Components, Firebase Auth, Figma workflow |
 | [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md)     | Terraform modules, rules                  |
 | [docs/SECURITY.md](docs/SECURITY.md)                 | Threat model, multi-tenancy, IAM, secrets |
-| [docs/firestore-schema.md](docs/firestore-schema.md) | Zod converters, schema evolution          |
-| [docs/testing.md](docs/testing.md)                   | Testing philosophy, test levels           |
-| [docs/git-workflow.md](docs/git-workflow.md)         | Gitflow, branch naming, merge strategy    |
-| [docs/ci-cd.md](docs/ci-cd.md)                       | Pipeline architecture, reusable workflows |
-| [docs/env-vars.md](docs/env-vars.md)                 | Env var rules, secrets management         |
-| [docs/dependencies.md](docs/dependencies.md)         | pnpm workspaces, version pinning          |
+| [docs/FIRESTORE-SCHEMA.md](docs/FIRESTORE-SCHEMA.md) | Zod converters, schema evolution          |
+| [docs/TESTING.md](docs/TESTING.md)                   | Testing philosophy, test levels           |
+| [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md)         | Gitflow, branch naming, merge strategy    |
+| [docs/CI-CD.md](docs/CI-CD.md)                       | Pipeline architecture, reusable workflows |
+| [docs/ENV-VARS.md](docs/ENV-VARS.md)                 | Env var rules, secrets management         |
+| [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)         | pnpm workspaces, version pinning          |

@@ -4,12 +4,12 @@
 
 Do not use `.env.local`, `.env.development`, `.env.production`, or any environment-specific `.env.*` files. CI/CD handles environment-specific values.
 
-| File | Purpose | Committed? |
-|---|---|---|
-| `backend/.env.example` | Documents all backend vars with placeholders | Yes |
-| `backend/.env` | Your local backend values (copy from `.env.example`) | No (gitignored) |
-| `frontend/.env.example` | Documents all frontend vars with placeholders | Yes |
-| `frontend/.env` | Your local frontend values (copy from `.env.example`) | No (gitignored) |
+| File                    | Purpose                                               | Committed?      |
+| ----------------------- | ----------------------------------------------------- | --------------- |
+| `backend/.env.example`  | Documents all backend vars with placeholders          | Yes             |
+| `backend/.env`          | Your local backend values (copy from `.env.example`)  | No (gitignored) |
+| `frontend/.env.example` | Documents all frontend vars with placeholders         | Yes             |
+| `frontend/.env`         | Your local frontend values (copy from `.env.example`) | No (gitignored) |
 
 Infrastructure has no `.env` — values injected via `-var` flags from GitHub env vars.
 

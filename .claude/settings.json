@@ -34,7 +34,7 @@
           },
           {
             "type": "command",
-            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -q 'backend/src/infrastructure/firestore/'; then if grep -qE '\\.collection\\(' \"$CLAUDE_FILE_PATH\" 2>/dev/null && ! grep -qE 'withConverter' \"$CLAUDE_FILE_PATH\" 2>/dev/null && ! echo \"$CLAUDE_FILE_PATH\" | grep -q 'zodConverter'; then echo 'BLOCKED: Always use .withConverter() when accessing Firestore collections. See docs/firestore-schema.md.'; exit 2; fi; fi"
+            "command": "if echo \"$CLAUDE_FILE_PATH\" | grep -q 'backend/src/infrastructure/firestore/'; then if grep -qE '\\.collection\\(' \"$CLAUDE_FILE_PATH\" 2>/dev/null && ! grep -qE 'withConverter' \"$CLAUDE_FILE_PATH\" 2>/dev/null && ! echo \"$CLAUDE_FILE_PATH\" | grep -q 'zodConverter'; then echo 'BLOCKED: Always use .withConverter() when accessing Firestore collections. See docs/FIRESTORE-SCHEMA.md.'; exit 2; fi; fi"
           },
           {
             "type": "command",
