@@ -15,7 +15,7 @@ Infrastructure has no `.env` — values injected via `-var` flags from GitHub en
 
 ## Adding Variables
 
-Use the `/add-env-var` skill for step-by-step instructions. Backend variables touch 5 places (`.env.example`, `.env`, `infrastructure/config/env.ts`, Terraform, GitHub). Frontend variables touch 2 (`.env.example`, `.env`).
+Use the `/add-env-var` skill for step-by-step instructions. Backend variables touch 5 places (`.env.example`, `.env`, `backend/src/infrastructure/config/env.ts`, Terraform, GitHub). Frontend variables touch 2 (`.env.example`, `.env`).
 
 ## Secrets
 

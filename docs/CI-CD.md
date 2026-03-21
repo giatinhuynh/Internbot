@@ -22,7 +22,7 @@ Reusable workflows in `.github/workflows/`. Two entry points:
 | `test.yml`                  | Unit tests + integration tests with Firestore emulator |
 | `terraform-validate.yml`    | `terraform fmt -check` + `validate` + `tflint`         |
 | `deploy-backend.yml`        | Build + `gcloud functions deploy`                      |
-| `deploy-frontend.yml`       | Build + upload `out/` to Cloud Storage                 |
+| `deploy-frontend.yml`       | Build + deploy via Firebase App Hosting                |
 | `deploy-infrastructure.yml` | `terraform plan` + `apply`                             |
 
 ## Authentication
@@ -31,14 +31,14 @@ Reusable workflows in `.github/workflows/`. Two entry points:
 
 Required GitHub environment variables per environment (dev, staging, prod):
 
-| Variable                         | Purpose                           |
-| -------------------------------- | --------------------------------- |
-| `GCP_WORKLOAD_IDENTITY_PROVIDER` | WIF provider resource name        |
-| `GCP_SERVICE_ACCOUNT`            | Service account email             |
-| `GCP_PROJECT_ID`                 | GCP project ID                    |
-| `GCP_REGION`                     | GCP region                        |
-| `FRONTEND_BUCKET_NAME`           | Cloud Storage bucket for frontend |
-| `NEXT_PUBLIC_API_URL`            | Backend API URL (build-time)      |
+| Variable                         | Purpose                      |
+| -------------------------------- | ---------------------------- |
+| `GCP_WORKLOAD_IDENTITY_PROVIDER` | WIF provider resource name   |
+| `GCP_SERVICE_ACCOUNT`            | Service account email        |
+| `GCP_PROJECT_ID`                 | GCP project ID               |
+| `GCP_REGION`                     | GCP region                   |
+| `FIREBASE_APP_HOSTING_BACKEND`   | App Hosting backend ID       |
+| `NEXT_PUBLIC_API_URL`            | Backend API URL (build-time) |
 
 ## Rules
 
@@ -48,4 +48,4 @@ Required GitHub environment variables per environment (dev, staging, prod):
 - All secrets via GitHub Secrets, all config via GitHub environment variables
 - No static service account keys — use Workload Identity Federation
 - Use `pnpm/action-setup@v4` + `actions/setup-node@v4` with `cache: pnpm`
-- Firestore emulator requires Java — use `actions/setup-java@v4` in test workflows
+- Firestore emulator runs in Docker (same as local) — test workflows need `docker compose up` before running tests

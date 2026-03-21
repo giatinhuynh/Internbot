@@ -59,6 +59,7 @@ Use when adding a new API endpoint to the Express app. See [docs/BACKEND.md](../
    import { createUser } from "../application/commands/createUser";
    import { createUnitOfWork } from "../infrastructure/firestore/firestoreUnitOfWork";
 
+   // Validates Firebase custom claims set on the user's token
    const UserClaims = z.object({
      organisationId: z.string().min(1),
      role: z.enum(["admin", "member", "viewer"]),
@@ -102,12 +103,12 @@ Use when adding a new API endpoint to the Express app. See [docs/BACKEND.md](../
 
 ## Layer Responsibilities
 
-| Layer             | Does                                                          | Imports from                                      |
-| ----------------- | ------------------------------------------------------------- | ------------------------------------------------- |
-| `api/`            | AuthN, validate input, create UoW, delegate, format response  | `api/schemas/`, `application/`, `infrastructure/` |
-| `application/`    | AuthZ, business logic via `uow.run()`                         | `domain/` only                                    |
-| `domain/`         | Entities, value objects, repository + UoW interfaces          | Nothing (pure TypeScript, no Zod)                 |
-| `infrastructure/` | UoW + repo implementations, Firestore Zod schemas, converters | `domain/`                                         |
+| Layer             | Does                                                          | Imports from                                                 |
+| ----------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
+| `api/`            | AuthN, validate input, create UoW, delegate, format response  | `api/schemas/`, `application/`, `domain/`, `infrastructure/` |
+| `application/`    | AuthZ, business logic via `uow.run()`                         | `domain/` only                                               |
+| `domain/`         | Entities, value objects, repository + UoW interfaces          | Nothing (pure TypeScript, no Zod)                            |
+| `infrastructure/` | UoW + repo implementations, Firestore Zod schemas, converters | `domain/`                                                    |
 
 ## Error Handling
 
@@ -118,7 +119,7 @@ Domain errors carry a `code` (e.g., `"NOT_FOUND"`) but no HTTP status — the ma
 | Error source  | What throws                                  | HTTP status                                                  |
 | ------------- | -------------------------------------------- | ------------------------------------------------------------ |
 | Invalid input | `Zod.parse()` throws `ZodError`              | 400                                                          |
-| Auth failure  | `authMiddleware` throws `UnauthorizedError`  | 401                                                          |
+| Auth failure  | `authMiddleware` throws `UnauthorizedError`  | 401 (via `errorHandler`, same as any `AppError`)             |
 | Business rule | Application layer throws `AppError` subclass | Mapped by `code` in `errorHandler` (401, 403, 404, 409, 400) |
 | Unexpected    | Anything else                                | 500 (no detail leak)                                         |
 

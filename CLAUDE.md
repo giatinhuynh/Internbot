@@ -20,8 +20,8 @@ pnpm run test:all         # Unit + integration + component
 pnpm run lint             # ESLint
 pnpm run format           # Prettier
 pnpm run typecheck        # tsc --noEmit
-pnpm run emulator         # Start emulators (Docker)
-pnpm run emulator:down    # Stop emulators
+cd backend && pnpm run emulator       # Start emulators (Docker)
+cd backend && pnpm run emulator:down  # Stop emulators
 pnpm run validate         # Check for unreplaced {{placeholders}}
 pnpm run hooks            # Install git hooks (Lefthook)
 ```
@@ -34,6 +34,7 @@ pnpm run hooks            # Install git hooks (Lefthook)
 - Domain entities are plain TypeScript in `backend/src/domain/entities/` — no Zod, no framework imports
 - Repository pattern: interfaces in `backend/src/domain/`, implementations in `backend/src/infrastructure/`
 - When changing code patterns documented in skills (`.claude/skills/`) or docs (`docs/`), update them in the same session. Skills are the source of truth for code generation; docs are the source of truth for architecture.
+- Agents and skills must discover files dynamically (Glob, `find`) — never hardcode file lists that go stale when files are added or removed.
 
 ## Docs
 
