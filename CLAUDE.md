@@ -33,6 +33,7 @@ pnpm run hooks            # Install git hooks (Lefthook)
 - `enum` or `as const` for fixed value sets — never raw strings
 - Domain entities are plain TypeScript in `backend/src/domain/entities/` — no Zod, no framework imports
 - Repository pattern: interfaces in `backend/src/domain/`, implementations in `backend/src/infrastructure/`
+- When changing code patterns documented in skills (`.claude/skills/`) or docs (`docs/`), update them in the same session. Skills are the source of truth for code generation; docs are the source of truth for architecture.
 
 ## Docs
 

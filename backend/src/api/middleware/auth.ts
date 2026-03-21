@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
 import { verifyIdToken } from "../../infrastructure/auth/verifyIdToken";
+import { UnauthorizedError } from "../../domain/errors";
 
 declare module "express" {
   interface Request {
@@ -14,14 +15,13 @@ declare module "express" {
  */
 export async function authMiddleware(
   req: Request,
-  res: Response,
+  _res: Response,
   next: NextFunction,
 ) {
   try {
-    const decoded = await verifyIdToken(req.headers.authorization);
-    req.user = decoded;
+    req.user = await verifyIdToken(req.headers.authorization);
     next();
   } catch {
-    res.status(401).json({ error: "Unauthorized" });
+    throw new UnauthorizedError();
   }
 }

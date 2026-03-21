@@ -51,7 +51,7 @@ Every command receives a `UnitOfWork`. The UoW wraps a Firestore transaction and
 ### Domain interfaces
 
 ```typescript
-// domain/repositories/unitOfWork.ts
+// domain/repositories/unitOfWork.ts — pattern example, add repos as the app grows
 export interface UnitOfWork {
   run<T>(fn: (repos: Repos) => Promise<T>): Promise<T>;
 }
@@ -63,7 +63,7 @@ export interface Repos {
 ```
 
 ```typescript
-// domain/repositories/userRepository.ts
+// domain/repositories/userRepository.ts — pattern example, created per entity
 export interface UserRepository {
   create(data: CreateUserInput): Promise<User>;
   findById(id: string): Promise<User | null>;
@@ -73,7 +73,7 @@ export interface UserRepository {
 ### Infrastructure implementation
 
 ```typescript
-// infrastructure/firestore/firestoreUnitOfWork.ts
+// infrastructure/firestore/firestoreUnitOfWork.ts — pattern example, wire repos as the app grows
 import { db } from "./firestoreClient";
 import { createUserRepository } from "./userRepository";
 import type { UnitOfWork } from "../../domain/repositories/unitOfWork";
@@ -91,7 +91,7 @@ export function createUnitOfWork(): UnitOfWork {
 ```
 
 ```typescript
-// infrastructure/firestore/userRepository.ts
+// infrastructure/firestore/userRepository.ts — pattern example, created per entity
 import { Transaction } from "firebase-admin/firestore";
 import { db } from "./firestoreClient";
 import type { UserRepository } from "../../domain/repositories/userRepository";
@@ -107,7 +107,7 @@ export function createUserRepository(tx: Transaction): UserRepository {
     async findById(id) {
       const ref = col.doc(id);
       const snap = await tx.get(ref);
-      return snap.exists ? snap.data()! : null;
+      return snap.exists ? (snap.data() ?? null) : null;
     },
   };
 }
@@ -155,6 +155,16 @@ const result = await createUser(input, createUnitOfWork());
 - Auto-commits on success, auto-retries on contention (up to 5x), auto-rollbacks on failure
 - Max 500 writes per transaction
 - All reads must come before writes inside `runTransaction()`
+
+## Error Handling
+
+Handlers never `try/catch`. Express 5 catches async errors and forwards them to the centralized `errorHandler` middleware in `api/middleware/errorHandler.ts`.
+
+- **Domain errors** (`domain/errors.ts`) carry a `code` string and `isOperational` flag — no HTTP status. They are thrown from the `application/` layer.
+- **HTTP status mapping** lives in `errorHandler` via `STATUS_MAP` (`UNAUTHORIZED → 401`, `NOT_FOUND → 404`, `FORBIDDEN → 403`, etc.)
+- **All error responses** use [RFC 9457 Problem Details](https://www.rfc-editor.org/rfc/rfc9457) format: `{ type, title, status, detail }`
+- **ZodError** → 400 with `errors` array (Zod issues)
+- **Unknown errors** → 500 with generic detail (no message leak)
 
 ## Testing
 

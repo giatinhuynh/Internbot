@@ -2,28 +2,29 @@
 
 ## Threat Model
 
-| Threat | Mitigation |
-|---|---|
-| Tenant data leakage | All Firestore queries filter by `organisationId` |
-| Unauthenticated access | Auth middleware on all Cloud Functions |
-| Input injection | Zod validation at every API boundary |
-| Secret exposure | No `.env`/keys in repo; GitHub Secrets + GCP Secret Manager |
-| Over-permissioned IAM | Per-function service accounts with least privilege |
-| Dependency vulnerabilities | Exact version pinning, `pnpm audit` in CI |
+| Threat                     | Mitigation                                                  |
+| -------------------------- | ----------------------------------------------------------- |
+| Tenant data leakage        | All Firestore queries filter by `organisationId`            |
+| Unauthenticated access     | Auth middleware on all Cloud Functions                      |
+| Input injection            | Zod validation at every API boundary                        |
+| Secret exposure            | No `.env`/keys in repo; GitHub Secrets + GCP Secret Manager |
+| Over-permissioned IAM      | Per-function service accounts with least privilege          |
+| Dependency vulnerabilities | Exact version pinning, `pnpm audit` in CI                   |
 
 ## Multi-Tenant Isolation
 
 All Firestore queries **must** filter by `organisationId`. Never allow cross-tenant data access.
 
 ```typescript
-// CORRECT
+// CORRECT — filter by organisationId + use converter
 const docs = await db
-  .collection('resources')
-  .where('organisationId', '==', currentOrganisationId)
+  .collection("resources")
+  .withConverter(resourceConverter)
+  .where("organisationId", "==", currentOrganisationId)
   .get();
 
-// WRONG — leaks data across tenants
-const docs = await db.collection('resources').get();
+// WRONG — leaks data across tenants, no converter
+const docs = await db.collection("resources").get();
 ```
 
 ## IAM — Principle of Least Privilege
@@ -55,6 +56,7 @@ const docs = await db.collection('resources').get();
 ## Audit Checklist
 
 Before merging, verify:
+
 - [ ] No secrets in diff
 - [ ] All new Firestore queries filter by `organisationId`
 - [ ] New Cloud Functions have auth middleware
