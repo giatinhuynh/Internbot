@@ -11,9 +11,10 @@ Firebase Cloud Functions v2. Clean architecture — dependencies point inward.
 ```
 src/index.ts                 Function exports (api + triggers)
 src/api/
-  ├── app.ts                 Express app — all HTTP routes registered here
+  ├── app.ts                 Express app — routes registered via registerRoute()
   ├── schemas/               API request/response Zod schemas
-  ├── healthcheck.ts         Route handler (authN, validate, delegate)
+  ├── openapi/               OpenAPI registry, Scalar docs, registerRoute helper
+  ├── *.ts                   Route handlers (authN, validate, delegate)
   └── middleware/auth.ts     Firebase Auth middleware (req.user)
 src/application/             Use cases — commands/ + queries/ (authZ + business logic)
 src/domain/                  Entities, value objects, repo interfaces (pure TS, no Zod)
@@ -50,12 +51,21 @@ Every command receives a `UnitOfWork`. The UoW wraps a Firestore transaction and
 
 ### Domain interfaces
 
+> **Note:** `Repos` is currently `Record<string, never>` (empty). When adding the first entity, extend `Repos` with the new repo interface and update `firestoreUnitOfWork.ts` to wire it.
+
 ```typescript
-// domain/repositories/unitOfWork.ts — pattern example, add repos as the app grows
+// domain/repositories/unitOfWork.ts — current code
+export type Repos = Record<string, never>;
+
 export interface UnitOfWork {
   run<T>(fn: (repos: Repos) => Promise<T>): Promise<T>;
 }
+```
 
+When you add the first entity (e.g., User), extend the types:
+
+```typescript
+// domain/repositories/unitOfWork.ts — after adding UserRepository
 export interface Repos {
   userRepo: UserRepository;
   // add repos as the app grows
@@ -63,7 +73,7 @@ export interface Repos {
 ```
 
 ```typescript
-// domain/repositories/userRepository.ts — pattern example, created per entity
+// domain/repositories/userRepository.ts — created per entity
 export interface UserRepository {
   create(data: CreateUserInput): Promise<User>;
   findById(id: string): Promise<User | null>;
@@ -73,7 +83,7 @@ export interface UserRepository {
 ### Infrastructure implementation
 
 ```typescript
-// infrastructure/firestore/firestoreUnitOfWork.ts — pattern example, wire repos as the app grows
+// infrastructure/firestore/firestoreUnitOfWork.ts — after wiring the first repo
 import { db } from "./firestoreClient";
 import { createUserRepository } from "./userRepository";
 import type { UnitOfWork } from "../../domain/repositories/unitOfWork";
@@ -91,7 +101,7 @@ export function createUnitOfWork(): UnitOfWork {
 ```
 
 ```typescript
-// infrastructure/firestore/userRepository.ts — pattern example, created per entity
+// infrastructure/firestore/userRepository.ts — created per entity
 import { Transaction } from "firebase-admin/firestore";
 import { db } from "./firestoreClient";
 import type { UserRepository } from "../../domain/repositories/userRepository";
@@ -180,9 +190,10 @@ Handlers never `try/catch`. Express 5 catches async errors and forwards them to 
 
 ```
 backend/src/
+├── __tests__/                           # Architecture boundary tests
 ├── api/__tests__/
-│   ├── healthcheck.test.ts              # supertest against Express app
-│   └── healthcheck.component.test.ts    # fetch against Functions emulator
+│   ├── *.test.ts                        # supertest against Express app
+│   └── *.component.test.ts             # fetch against Functions emulator
 ├── application/commands/__tests__/      # Integration (emulator)
 ├── application/queries/__tests__/       # Integration (emulator)
 ├── domain/entities/__tests__/           # Unit (pure logic)
@@ -237,7 +248,8 @@ Full API through the Functions emulator. Name them `*.component.test.ts`:
 ```typescript
 import { describe, it, expect } from "vitest";
 
-const FUNCTIONS_URL = "http://localhost:5001/emulator-project/us-central1";
+const EMULATOR_PROJECT = process.env.GCLOUD_PROJECT ?? "emulator-project";
+const FUNCTIONS_URL = `http://localhost:5001/${EMULATOR_PROJECT}/us-central1`;
 
 describe("Component: GET /api/healthcheck", () => {
   it("returns 200 with status ok through the Functions emulator", async () => {

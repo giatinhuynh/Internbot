@@ -18,7 +18,6 @@ interface ProblemDetail {
 }
 
 // Express requires all 4 params to identify error middleware
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof AppError) {
     const status = STATUS_MAP[err.code] ?? 500;

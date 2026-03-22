@@ -27,7 +27,7 @@ pre-commit:
       run: cd frontend && pnpm exec tsc --noEmit
 
     check-merge-conflict:
-      exclude: "lefthook.yml"
+      glob: "*.{ts,tsx,json,md,tf}"
       run: "grep -n '<<<<<<<\\|=======\\|>>>>>>>' {staged_files} && exit 1 || exit 0"
 
     debug-statements:

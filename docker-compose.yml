@@ -56,7 +56,7 @@ services:
       start_period: 10s
 
   playwright:
-    image: mcr.microsoft.com/playwright:v1.52.0-noble
+    image: mcr.microsoft.com/playwright:v1.58.2-noble
     profiles: [e2e]
     working_dir: /app
     volumes:

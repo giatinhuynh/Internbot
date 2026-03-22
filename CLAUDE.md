@@ -1,12 +1,10 @@
-# {{PROJECT_NAME}}
+# Internbot
 
-{One-line project description.}
+Intern management platform.
 
-## Agent Permissions
+## Stack
 
-**CAN:** create feature branches from `develop`, commit/push to feature branches, create PRs targeting `develop`, transition Jira tickets.
-
-**CANNOT (needs approval):** merge PRs, push to `main`/`develop`, create release/hotfix branches, delete branches.
+TypeScript · Express 5 · Next.js · Firebase (Functions v2, Firestore, Auth, Storage) · Zod · pnpm
 
 ## Commands
 
@@ -26,28 +24,25 @@ pnpm run validate         # Check for unreplaced {{placeholders}}
 pnpm run hooks            # Install git hooks (Lefthook)
 ```
 
+## Agent Permissions
+
+**CAN:** create feature branches from `develop`, commit/push to feature branches, create PRs targeting `develop`, transition Jira tickets.
+
+**CANNOT (needs approval):** merge PRs, push to `main`/`develop`, create release/hotfix branches, delete branches.
+
 ## Conventions
 
 - TypeScript strict mode in all files
-- Zod for runtime validation at system boundaries — validate all user inputs, never store unvalidated strings
-- `enum` or `as const` for fixed value sets — never raw strings
+- Layer dependency: `domain` ← `application` ← `infrastructure` ← `api` — never import against this direction
 - Domain entities are plain TypeScript in `backend/src/domain/entities/` — no Zod, no framework imports
 - Repository pattern: interfaces in `backend/src/domain/`, implementations in `backend/src/infrastructure/`
-- When changing code patterns documented in skills (`.claude/skills/`) or docs (`docs/`), update them in the same session. Skills are the source of truth for code generation; docs are the source of truth for architecture.
-- Agents and skills must discover files dynamically (Glob, `find`) — never hardcode file lists that go stale when files are added or removed.
+- Zod for runtime validation at system boundaries — validate all user inputs, never store unvalidated strings
+- `enum` or `as const` for fixed value sets — never raw strings
+- Use `registerRoute()` in `app.ts` to register routes — handles both Express + OpenAPI in one call
+- Never use `eslint-disable` comments — restructure the code to satisfy the rule instead
+- When changing code patterns documented in skills (`.claude/skills/`) or docs (`docs/`), update them in the same session
+- Agents and skills must discover files dynamically (Glob, `find`) — never hardcode file lists
 
 ## Docs
 
-| Doc                                                  | Scope                                     |
-| ---------------------------------------------------- | ----------------------------------------- |
-| [ARCHITECTURE.md](ARCHITECTURE.md)                   | Layer rules, data flow, function patterns |
-| [docs/BACKEND.md](docs/BACKEND.md)                   | Handlers, UoW, testing, Docker emulators  |
-| [docs/FRONTEND.md](docs/FRONTEND.md)                 | Components, Firebase Auth, Figma workflow |
-| [docs/INFRASTRUCTURE.md](docs/INFRASTRUCTURE.md)     | Terraform modules, rules                  |
-| [docs/SECURITY.md](docs/SECURITY.md)                 | Threat model, multi-tenancy, IAM, secrets |
-| [docs/FIRESTORE-SCHEMA.md](docs/FIRESTORE-SCHEMA.md) | Zod converters, schema evolution          |
-| [docs/TESTING.md](docs/TESTING.md)                   | Testing philosophy, test levels           |
-| [docs/GIT-WORKFLOW.md](docs/GIT-WORKFLOW.md)         | Gitflow, branch naming, merge strategy    |
-| [docs/CI-CD.md](docs/CI-CD.md)                       | Pipeline architecture, reusable workflows |
-| [docs/ENV-VARS.md](docs/ENV-VARS.md)                 | Env var rules, secrets management         |
-| [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md)         | pnpm workspaces, version pinning          |
+`ARCHITECTURE.md` — layers, data flow | `docs/BACKEND.md` — handlers, UoW, testing | `docs/FRONTEND.md` — components, auth | `docs/INFRASTRUCTURE.md` — Terraform | `docs/SECURITY.md` — threat model, IAM | `docs/FIRESTORE-SCHEMA.md` — Zod converters | `docs/TESTING.md` — test levels | `docs/GIT-WORKFLOW.md` — branching | `docs/CI-CD.md` — pipelines | `docs/ENV-VARS.md` — env vars | `docs/DEPENDENCIES.md` — version pinning

@@ -25,12 +25,12 @@
     "validate": "! grep -r '{{' --include='*.md' --include='*.json' --include='*.yaml' --include='*.yml' --include='*.tf' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' . --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.next --exclude-dir=dist --exclude='TEMPLATE_README.md' --exclude='.firebaserc' | grep -v 'pnpm exec' | grep -q '{{' || (echo 'ERROR: Unreplaced placeholders found:' && grep -r '{{' --include='*.md' --include='*.json' --include='*.yaml' --include='*.yml' --include='*.tf' --include='*.ts' --include='*.tsx' --include='*.js' --include='*.mjs' . --exclude-dir=node_modules --exclude-dir=.git --exclude-dir=.next --exclude-dir=dist --exclude='TEMPLATE_README.md' --exclude='.firebaserc' | grep -v 'pnpm exec' && exit 1)"
   },
   "devDependencies": {
+    "@commitlint/cli": "20.5.0",
+    "@commitlint/config-conventional": "20.5.0",
     "concurrently": "9.2.1",
     "firebase-tools": "15.11.0",
-    "prettier": "3.8.1",
-    "@commitlint/cli": "19.8.1",
-    "@commitlint/config-conventional": "19.8.1",
-    "lefthook": "1.13.6"
+    "lefthook": "2.1.4",
+    "prettier": "3.8.1"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

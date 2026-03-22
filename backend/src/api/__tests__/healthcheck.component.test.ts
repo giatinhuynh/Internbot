@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 
-const FUNCTIONS_URL = "http://localhost:5001/emulator-project/us-central1";
+const EMULATOR_PROJECT = process.env.GCLOUD_PROJECT ?? "emulator-project";
+const FUNCTIONS_URL = `http://localhost:5001/${EMULATOR_PROJECT}/us-central1`;
 
 describe("Component: GET /api/healthcheck", () => {
   it("returns 200 with status ok through the Functions emulator", async () => {

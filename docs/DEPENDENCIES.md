@@ -2,7 +2,7 @@
 
 ## Package Management
 
-This project uses **pnpm** with workspaces. Four packages:
+This project uses **pnpm** with workspaces. Three workspace packages plus the root:
 
 ```
 package.json            # Root — dev scripts, shared dev dependencies

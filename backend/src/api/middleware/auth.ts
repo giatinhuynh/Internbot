@@ -1,10 +1,11 @@
 import type { Request, Response, NextFunction } from "express";
+import type { DecodedIdToken } from "firebase-admin/auth";
 import { verifyIdToken } from "../../infrastructure/auth/verifyIdToken";
 import { UnauthorizedError } from "../../domain/errors";
 
 declare module "express" {
   interface Request {
-    user?: import("firebase-admin/auth").DecodedIdToken;
+    user?: DecodedIdToken;
   }
 }
 

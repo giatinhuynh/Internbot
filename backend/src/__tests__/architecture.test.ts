@@ -118,6 +118,7 @@ describe("Architecture boundaries", () => {
         !f.includes("__tests__") &&
         !f.includes("middleware") &&
         !f.includes("schemas") &&
+        !f.includes("openapi") &&
         !f.endsWith("app.ts"),
     );
     const handlerNames = new Set(

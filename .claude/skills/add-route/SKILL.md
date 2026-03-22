@@ -22,6 +22,8 @@ Use when adding a new API endpoint to the Express app. See [docs/BACKEND.md](../
    - Write operation → `application/commands/`
    - Read operation → `application/queries/`
 
+   > Before writing the command, ensure the entity's repo interface exists in `domain/repositories/` and is wired into the `Repos` type in `unitOfWork.ts`. If `Repos` is still `Record<string, never>`, extend it first.
+
    ```typescript
    // application/commands/createUser.ts
    import type { UnitOfWork } from "../../domain/repositories/unitOfWork";
@@ -80,11 +82,34 @@ Use when adding a new API endpoint to the Express app. See [docs/BACKEND.md](../
    }
    ```
 
-4. **Register in `backend/src/api/app.ts`** — add the route **before** `app.use(errorHandler)`:
+4. **Register in `backend/src/api/app.ts`** using `registerRoute` — handles both Express + OpenAPI in one call:
 
    ```typescript
    import { createUserHandler } from "./createUser";
-   app.post("/users", authMiddleware, createUserHandler);
+   import { CreateUserRequestSchema } from "./schemas/createUser";
+   import { ProblemDetailSchema } from "./openapi/schemas";
+
+   registerRoute(app, "post", "/users", {
+     summary: "Create a user",
+     security: [{ bearerAuth: [] }],
+     request: {
+       body: {
+         content: { "application/json": { schema: CreateUserRequestSchema } },
+       },
+     },
+     responses: {
+       201: {
+         description: "User created",
+         content: { "application/json": { schema: UserResponseSchema } },
+       },
+       401: {
+         description: "Unauthorized",
+         content: { "application/json": { schema: ProblemDetailSchema } },
+       },
+     },
+     middleware: [authMiddleware],
+     handler: createUserHandler,
+   });
    ```
 
    No changes to `index.ts` needed — the Express app picks up the new route automatically.
@@ -141,7 +166,7 @@ Throw domain errors from `application/` layer, never from handlers. Handlers onl
 - Put business logic or authZ in route handlers — route handlers do authN, validate, delegate
 - Import infrastructure in application layer — only `domain/` (architecture test enforces this)
 - Put API request/response schemas in `domain/` — API schemas live in `api/schemas/`
-- Skip Zod validation — every handler validates all untyped data (`req.body`, `req.params`, `req.query`, `req.user` custom claims) with Zod `.parse()`. Never use `as` casts or `!` non-null assertions to work around `any` types. `eslint-disable` is only acceptable when required by framework constraints (e.g., Express error middleware needs all 4 params) — always include a comment explaining why.
+- Skip Zod validation — every handler validates all untyped data (`req.body`, `req.params`, `req.query`, `req.user` custom claims) with Zod `.parse()`. Never use `as` casts or `!` non-null assertions to work around `any` types. Never use `eslint-disable` — restructure the code to satisfy the rule instead.
 - Register routes in `index.ts` — all HTTP routes go through `api/app.ts`
 - Access Firestore without `.withConverter()`
 - Manage transactions in repos — repos receive `tx` via UoW, never create their own
