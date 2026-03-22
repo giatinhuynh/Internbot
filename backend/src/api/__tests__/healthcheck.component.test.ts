@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-const FUNCTIONS_URL = "http://localhost:5001/test-project/us-central1";
+const FUNCTIONS_URL = "http://localhost:5001/emulator-project/us-central1";
 
 describe("Component: GET /api/healthcheck", () => {
   it("returns 200 with status ok through the Functions emulator", async () => {

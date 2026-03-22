@@ -237,7 +237,7 @@ Full API through the Functions emulator. Name them `*.component.test.ts`:
 ```typescript
 import { describe, it, expect } from "vitest";
 
-const FUNCTIONS_URL = "http://localhost:5001/test-project/us-central1";
+const FUNCTIONS_URL = "http://localhost:5001/emulator-project/us-central1";
 
 describe("Component: GET /api/healthcheck", () => {
   it("returns 200 with status ok through the Functions emulator", async () => {
@@ -256,7 +256,6 @@ Firebase emulators run in Docker via `docker-compose.yml` (project root). Use pr
 | Command                           | Services                          | Use case                            |
 | --------------------------------- | --------------------------------- | ----------------------------------- |
 | `docker compose up`               | emulators only                    | Backend integration/component tests |
-| `docker compose --profile dev up` | emulators + frontend              | Full local development              |
 | `docker compose --profile e2e up` | emulators + frontend + playwright | End-to-end tests                    |
 
 | Emulator Port | Service     |
