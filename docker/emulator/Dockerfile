@@ -13,6 +13,9 @@ RUN npm install -g firebase-tools
 
 WORKDIR /app
 
+COPY docker/emulator/firebase.json /app/firebase.json
+COPY docker/emulator/.firebaserc /app/.firebaserc
+
 EXPOSE 4000 5001 8080 9099 9199
 
-CMD ["firebase", "emulators:start", "--project", "test-project"]
+CMD ["firebase", "emulators:start", "--project", "emulator-project"]

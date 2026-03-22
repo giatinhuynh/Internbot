@@ -25,11 +25,13 @@ Next.js SSR on Firebase App Hosting. Firebase Auth for authentication. All data 
 Use the Figma MCP plugin to reference designs when building components.
 
 **Workflow:**
+
 1. Designer shares a Figma frame link
 2. Paste the link in your prompt — Claude reads the design via MCP
 3. Claude generates/updates the component to match the design
 
 **Rules:**
+
 - Figma is source of truth for **visual design** (colors, typography, spacing, layout)
 - Code is source of truth for **component logic** (props, state, hooks, API calls)
 - Match Figma designs pixel-for-pixel — don't improvise visual decisions
@@ -65,12 +67,12 @@ describe('HealthBadge', () => {
 ### Unit: Hook Tests
 
 ```typescript
-import { describe, it, expect, act } from 'vitest';
-import { renderHook } from '@testing-library/react';
-import { useCounter } from '../useCounter';
+import { describe, it, expect, act } from "vitest";
+import { renderHook } from "@testing-library/react";
+import { useCounter } from "../useCounter";
 
-describe('useCounter', () => {
-  it('increments count', () => {
+describe("useCounter", () => {
+  it("increments count", () => {
     const { result } = renderHook(() => useCounter());
     act(() => result.current.increment());
     expect(result.current.count).toBe(1);
@@ -83,7 +85,8 @@ describe('useCounter', () => {
 ## Commands
 
 ```bash
-cd frontend && pnpm run dev        # Dev server (Turbopack)
-cd frontend && pnpm run build      # SSR build
+pnpm run dev                          # Full dev (Docker: frontend + emulators)
+cd frontend && pnpm run dev           # Frontend only (Turbopack, no Docker)
+cd frontend && pnpm run build         # Production build (standalone output)
 cd frontend && pnpm exec tsc --noEmit # Type check
 ```

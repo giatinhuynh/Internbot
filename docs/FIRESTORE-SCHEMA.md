@@ -4,12 +4,12 @@ Firestore is schemaless — there is no database-level enforcement. Schema is en
 
 ## How It Works
 
-| Layer                    | What                                      | Why                              |
-| ------------------------ | ----------------------------------------- | -------------------------------- |
-| Zod schema               | Single source of truth for document shape | Type safety + runtime validation |
-| `createZodConverter()`   | Validates on every read and write         | Catches bad data at the boundary |
-| `_schemaVersion` field   | Tracks document version                   | Enables lazy migration           |
-| Firestore Security Rules | Secondary guard for client writes         | Defense-in-depth                 |
+| Layer                    | What                                               | Why                              |
+| ------------------------ | -------------------------------------------------- | -------------------------------- |
+| Zod schema               | Single source of truth for document shape          | Type safety + runtime validation |
+| `createZodConverter()`   | Validates on every read and write                  | Catches bad data at the boundary |
+| `_schemaVersion` field   | Tracks document version                            | Enables lazy migration           |
+| Firestore Security Rules | Deny-all for client SDK — all access via Admin SDK | Blocks direct client access      |
 
 ## Defining a Schema
 

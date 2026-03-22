@@ -17,15 +17,19 @@ backend/src/
   ├── triggers/            Firestore event-triggered functions (thin lambdas)
   └── index.ts             Exports: api (fat lambda) + triggers (thin lambdas)
 infrastructure/            Terraform modules (Firebase + GCP)
+docker/
+  ├── emulator/            Firebase emulator Docker setup
+  └── frontend/            Next.js Docker setup (dev + prod targets)
+e2e/                       Playwright E2E tests
 ```
 
 ## Function Pattern
 
-| Type | Pattern | Why |
-|---|---|---|
-| HTTP routes | 1 Express app → `onRequest(app)` | Fat lambda: 1 cold start, shared middleware, all routes warm |
-| Firestore triggers | 1 function per trigger | Thin lambda: independent scaling per event type |
-| Scheduled jobs | 1 function per schedule | Thin lambda: independent schedule |
+| Type               | Pattern                          | Why                                                          |
+| ------------------ | -------------------------------- | ------------------------------------------------------------ |
+| HTTP routes        | 1 Express app → `onRequest(app)` | Fat lambda: 1 cold start, shared middleware, all routes warm |
+| Firestore triggers | 1 function per trigger           | Thin lambda: independent scaling per event type              |
+| Scheduled jobs     | 1 function per schedule          | Thin lambda: independent schedule                            |
 
 ## Layer Rules
 
@@ -51,13 +55,13 @@ All Firestore queries filter by `organisationId`. No exceptions. See [docs/SECUR
 
 Managed by Terraform in `infrastructure/`. Each module has `main.tf`, `variables.tf`, `outputs.tf`:
 
-| Module | Resources |
-|---|---|
-| `modules/firebase-project/` | Firebase project, web app, API enablement |
-| `modules/auth/` | Identity Platform (email/password auth) |
-| `modules/firestore/` | Firestore database, indexes, security rules |
-| `modules/cloud-functions/` | Cloud Functions v2, service accounts, IAM |
-| `modules/storage/` | Firebase Storage, security rules, functions source bucket |
-| `modules/app-hosting/` | Firebase App Hosting (Next.js SSR) |
+| Module                      | Resources                                                 |
+| --------------------------- | --------------------------------------------------------- |
+| `modules/firebase-project/` | Firebase project, web app, API enablement                 |
+| `modules/auth/`             | Identity Platform (email/password auth)                   |
+| `modules/firestore/`        | Firestore database, indexes, security rules               |
+| `modules/cloud-functions/`  | Cloud Functions v2, service accounts, IAM                 |
+| `modules/storage/`          | Firebase Storage, security rules, functions source bucket |
+| `modules/app-hosting/`      | Firebase App Hosting (Next.js SSR)                        |
 
 All infrastructure managed via Terraform. Uses `google-beta` provider for Firebase resources.

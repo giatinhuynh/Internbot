@@ -2,13 +2,14 @@
 
 ## Package Management
 
-This project uses **pnpm** with workspaces. Three packages:
+This project uses **pnpm** with workspaces. Four packages:
 
 ```
 package.json            # Root — dev scripts, shared dev dependencies
 pnpm-workspace.yaml     # Workspace definition
 frontend/package.json   # Next.js dependencies
 backend/package.json    # Cloud Functions dependencies
+e2e/package.json        # Playwright E2E test dependencies
 ```
 
 ## Adding Dependencies

@@ -1,0 +1,17 @@
+**/node_modules
+frontend/.next
+backend/dist
+.git
+.vscode
+.idea
+**/.env
+**/.env.*
+!**/.env.example
+.github/
+.claude/
+docs/
+*.md
+infrastructure/
+e2e/test-results
+e2e/playwright-report
+.DS_Store

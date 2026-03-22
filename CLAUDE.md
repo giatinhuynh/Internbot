@@ -17,11 +17,11 @@ pnpm run test             # Unit tests (no emulator, supertest)
 pnpm run test:integration # Integration tests (Docker emulators)
 pnpm run test:component   # Component tests (Docker emulators + Functions)
 pnpm run test:all         # Unit + integration + component
+pnpm run test:e2e         # E2E tests (Playwright + Docker)
 pnpm run lint             # ESLint
 pnpm run format           # Prettier
 pnpm run typecheck        # tsc --noEmit
-cd backend && pnpm run emulator       # Start emulators (Docker)
-cd backend && pnpm run emulator:down  # Stop emulators
+docker compose up                     # Start emulators (Docker)
 pnpm run validate         # Check for unreplaced {{placeholders}}
 pnpm run hooks            # Install git hooks (Lefthook)
 ```

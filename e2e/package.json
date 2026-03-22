@@ -1,0 +1,16 @@
+{
+  "name": "e2e",
+  "private": true,
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/node": "25.5.0",
+    "@playwright/test": "1.52.0",
+    "eslint": "10.1.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.57.1"
+  }
+}

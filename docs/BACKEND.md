@@ -251,15 +251,21 @@ describe("Component: GET /api/healthcheck", () => {
 
 ### Docker Emulators
 
-Firebase emulators run in Docker via `backend/docker-compose.yml`:
+Firebase emulators run in Docker via `docker-compose.yml` (project root). Use profiles to control which services start:
 
-| Service     | Port |
-| ----------- | ---- |
-| Emulator UI | 4000 |
-| Functions   | 5001 |
-| Firestore   | 8080 |
-| Auth        | 9099 |
-| Storage     | 9199 |
+| Command                           | Services                          | Use case                            |
+| --------------------------------- | --------------------------------- | ----------------------------------- |
+| `docker compose up`               | emulators only                    | Backend integration/component tests |
+| `docker compose --profile dev up` | emulators + frontend              | Full local development              |
+| `docker compose --profile e2e up` | emulators + frontend + playwright | End-to-end tests                    |
+
+| Emulator Port | Service     |
+| ------------- | ----------- |
+| 4000          | Emulator UI |
+| 5001          | Functions   |
+| 8080          | Firestore   |
+| 9099          | Auth        |
+| 9199          | Storage     |
 
 ## Commands
 

@@ -7,11 +7,11 @@
     "dev": "tsc -p tsconfig.build.json --watch",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:integration": "docker compose up -d --wait && FIRESTORE_EMULATOR_HOST=localhost:8080 FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 vitest run --config vitest.integration.config.ts; docker compose down",
-    "test:component": "tsc -p tsconfig.build.json && docker compose up -d --wait && vitest run --config vitest.component.config.ts; docker compose down",
-    "test:all": "vitest run && tsc -p tsconfig.build.json && docker compose up -d --wait && FIRESTORE_EMULATOR_HOST=localhost:8080 FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 vitest run --config vitest.integration.config.ts && vitest run --config vitest.component.config.ts; EXIT=$?; docker compose down; exit $EXIT",
-    "emulator": "tsc -p tsconfig.build.json && docker compose up",
-    "emulator:down": "docker compose down",
+    "test:integration": "docker compose -f ../docker-compose.yml up -d --wait && FIRESTORE_EMULATOR_HOST=localhost:8080 FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 vitest run --config vitest.integration.config.ts; docker compose -f ../docker-compose.yml down",
+    "test:component": "tsc -p tsconfig.build.json && docker compose -f ../docker-compose.yml up -d --wait && vitest run --config vitest.component.config.ts; docker compose -f ../docker-compose.yml down",
+    "test:all": "vitest run && tsc -p tsconfig.build.json && docker compose -f ../docker-compose.yml up -d --wait && FIRESTORE_EMULATOR_HOST=localhost:8080 FIREBASE_AUTH_EMULATOR_HOST=localhost:9099 vitest run --config vitest.integration.config.ts && vitest run --config vitest.component.config.ts; EXIT=$?; docker compose -f ../docker-compose.yml down; exit $EXIT",
+    "emulator": "tsc -p tsconfig.build.json && docker compose -f ../docker-compose.yml up",
+    "emulator:down": "docker compose -f ../docker-compose.yml down",
     "lint": "eslint src/"
   },
   "dependencies": {
