@@ -38,6 +38,11 @@ storage-debug.log
 
 # Test / cache
 coverage/
+e2e/test-results/
+e2e/playwright-report/
+
+# npm lockfile (pnpm uses pnpm-lock.yaml)
+e2e/package-lock.json
 
 # Debug
 pnpm-debug.log*
