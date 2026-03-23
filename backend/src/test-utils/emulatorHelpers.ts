@@ -1,4 +1,4 @@
-import { randomBytes } from "node:crypto";
+import { randomBytes } from 'node:crypto';
 
 /**
  * Generates a random ID for test isolation.
@@ -6,5 +6,5 @@ import { randomBytes } from "node:crypto";
  * without interfering with each other.
  */
 export function randomId(): string {
-  return randomBytes(12).toString("hex");
+  return randomBytes(12).toString('hex');
 }

@@ -1,9 +1,7 @@
 export async function setup(): Promise<void> {
   const host = process.env.FIRESTORE_EMULATOR_HOST;
-  if (!host) {
-    throw new Error(
-      "FIRESTORE_EMULATOR_HOST not set. Run via: pnpm run test:integration",
-    );
+  if (host === undefined || host === '') {
+    throw new Error('FIRESTORE_EMULATOR_HOST not set. Run via: pnpm run test:integration');
   }
 
   try {

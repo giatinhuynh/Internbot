@@ -10,7 +10,7 @@ Use for urgent production fixes that can't wait for a release.
 
    ```bash
    git checkout main && git pull origin main
-   git checkout -b hotfix/{{JIRA_PROJECT_KEY}}-{number}-{short-description}
+   git checkout -b hotfix/IC-{number}-{short-description}
    ```
 
 3. Fix the issue and commit:
@@ -18,7 +18,7 @@ Use for urgent production fixes that can't wait for a release.
    ```
    fix({scope}): {description}
 
-   Refs: {{JIRA_PROJECT_KEY}}-{number}
+   Refs: IC-{number}
    ```
 
 4. Run full checks:

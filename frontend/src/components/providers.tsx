@@ -1,7 +1,5 @@
-"use client";
+'use client';
 
-export function Providers({
-  children,
-}: Readonly<{ children: React.ReactNode }>) {
+export function Providers({ children }: Readonly<{ children: React.ReactNode }>) {
   return <>{children}</>;
 }

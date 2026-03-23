@@ -1,4 +1,4 @@
-# {{PROJECT_NAME}}
+# Internbot
 
 {One-line project description.}
 
@@ -7,7 +7,6 @@
 - Node.js 22 (LTS)
 - pnpm (`corepack enable`)
 - Docker (for Firebase emulators)
-- [Firebase CLI](https://firebase.google.com/docs/cli) (`npm install -g firebase-tools`)
 - Terraform >= 1.10
 - [tflint](https://github.com/terraform-linters/tflint)
 - [gitleaks](https://github.com/gitleaks/gitleaks)

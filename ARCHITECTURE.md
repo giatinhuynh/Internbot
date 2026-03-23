@@ -2,7 +2,7 @@
 
 ## Overview
 
-Firebase-native, clean architecture. Dependencies point inward: `infrastructure → application → domain`.
+Firebase-native, clean architecture. Dependencies point inward: `domain` ← `application` ← `infrastructure` ← `api`.
 
 ```
 frontend/src/              Next.js SSR — Firebase App Hosting
@@ -11,7 +11,7 @@ backend/src/
   │   ├── app.ts           Route registration, CORS, middleware
   │   ├── middleware/      Auth middleware
   │   └── *.ts             Route handlers
-  ├── application/         Use cases (commands/ + queries/)
+  ├── application/         Use cases (commands/ + queries/), actor, ports
   ├── domain/              Entities, value objects, repository interfaces (pure TS, no Zod)
   ├── infrastructure/      Firebase Admin, Firestore Zod schemas + converters, config
   ├── triggers/            Firestore event-triggered functions (thin lambdas)
@@ -35,8 +35,8 @@ e2e/                       Playwright E2E tests
 
 - **Domain** (`backend/src/domain/`): pure TypeScript — no imports from Firebase, GCP SDK, or any framework
 - **Application** (`backend/src/application/`): orchestrates domain logic, depends only on domain interfaces
-- **Infrastructure** (`backend/src/infrastructure/`): implements domain interfaces using Firebase Admin SDK
-- **API** (`backend/src/api/`): Express handlers — validates input (Zod), verifies auth, calls application layer
+- **Infrastructure** (`backend/src/infrastructure/`): implements domain interfaces using Firebase Admin SDK — never imports from `api/`
+- **API** (`backend/src/api/`): Express handlers — validates input (Zod), verifies auth, calls application layer. Only `app.ts` (the composition root) may import from `infrastructure/`; middleware and handlers must not
 
 ## Data Flow
 

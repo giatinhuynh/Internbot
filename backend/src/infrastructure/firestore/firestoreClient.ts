@@ -1,8 +1,4 @@
-import { initializeApp, getApps } from "firebase-admin/app";
-import { getFirestore } from "firebase-admin/firestore";
-
-if (getApps().length === 0) {
-  initializeApp();
-}
+import '../config/firebaseAdmin';
+import { getFirestore } from 'firebase-admin/firestore';
 
 export const db = getFirestore();

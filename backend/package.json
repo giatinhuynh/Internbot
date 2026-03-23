@@ -1,5 +1,5 @@
 {
-  "name": "{{GITHUB_REPO}}-backend",
+  "name": "internbot-backend",
   "private": true,
   "main": "dist/index.js",
   "scripts": {

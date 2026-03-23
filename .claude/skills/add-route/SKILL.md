@@ -8,7 +8,7 @@ Use when adding a new API endpoint to the Express app. See [docs/BACKEND.md](../
 
    ```typescript
    // api/schemas/createUser.ts
-   import { z } from "zod";
+   import { z } from 'zod';
 
    export const CreateUserRequestSchema = z.object({
      name: z.string().min(1),
@@ -26,89 +26,74 @@ Use when adding a new API endpoint to the Express app. See [docs/BACKEND.md](../
 
    ```typescript
    // application/commands/createUser.ts
-   import type { UnitOfWork } from "../../domain/repositories/unitOfWork";
-   import { ForbiddenError } from "../../domain/errors";
-
-   const Role = ["admin", "member", "viewer"] as const;
-   type Role = (typeof Role)[number];
+   import type { Actor } from '../actor';
+   import type { UnitOfWork } from '../../domain/repositories/unitOfWork';
+   import { ForbiddenError } from '../../domain/errors';
 
    interface CreateUserInput {
      name: string;
      email: string;
      organisationId: string;
-     callerRole: Role;
    }
 
-   export async function createUser(input: CreateUserInput, uow: UnitOfWork) {
+   export async function createUser(input: CreateUserInput, actor: Actor, uow: UnitOfWork) {
      return uow.run(async ({ userRepo }) => {
-       if (input.callerRole !== "admin") {
-         throw new ForbiddenError("Only admins can create users");
+       if (actor.claims.role !== 'admin') {
+         throw new ForbiddenError('Only admins can create users');
        }
-       return userRepo.create(input);
+       return userRepo.create({ ...input, createdBy: actor.uid });
      });
    }
    ```
 
-   Every command receives a `UnitOfWork` — repos are provided inside `uow.run()`.
+   Every command receives `Actor` + `UnitOfWork` — repos are provided inside `uow.run()`.
 
-3. **Create the route handler** in `backend/src/api/` — authN, validate, delegate:
+3. **Create the route handler** in `backend/src/api/` — authN, validate, delegate. Handlers never import from `infrastructure/`; they receive factories via DI:
 
    ```typescript
    // api/createUser.ts
-   import { Request, Response } from "express";
-   import { z } from "zod";
-   import { CreateUserRequestSchema } from "./schemas/createUser";
-   import { createUser } from "../application/commands/createUser";
-   import { createUnitOfWork } from "../infrastructure/firestore/firestoreUnitOfWork";
+   import type { Request, Response } from 'express';
+   import { CreateUserRequestSchema } from './schemas/createUser';
+   import { createUser } from '../application/commands/createUser';
+   import type { UnitOfWork } from '../domain/repositories/unitOfWork';
 
-   // Validates Firebase custom claims set on the user's token
-   const UserClaims = z.object({
-     organisationId: z.string().min(1),
-     role: z.enum(["admin", "member", "viewer"]),
-   });
-
-   export async function createUserHandler(req: Request, res: Response) {
-     const claims = UserClaims.parse(req.user);
-     const input = CreateUserRequestSchema.parse(req.body);
-     const result = await createUser(
-       {
-         ...input,
-         organisationId: claims.organisationId,
-         callerRole: claims.role,
-       },
-       createUnitOfWork(),
-     );
-     res.status(201).json(result);
+   export function createUserHandler(createUnitOfWork: () => UnitOfWork) {
+     return async (req: Request, res: Response) => {
+       const input = CreateUserRequestSchema.parse(req.body);
+       const result = await createUser(input, req.user!, createUnitOfWork());
+       res.status(201).json(result);
+     };
    }
    ```
 
 4. **Register in `backend/src/api/app.ts`** using `registerRoute` — handles both Express + OpenAPI in one call:
 
    ```typescript
-   import { createUserHandler } from "./createUser";
-   import { CreateUserRequestSchema } from "./schemas/createUser";
-   import { ProblemDetailSchema } from "./openapi/schemas";
+   import { createUserHandler } from './createUser';
+   import { CreateUserRequestSchema } from './schemas/createUser';
+   import { ProblemDetailSchema } from './openapi/schemas';
+   import { createUnitOfWork } from '../infrastructure/firestore/firestoreUnitOfWork';
 
-   registerRoute(app, "post", "/users", {
-     summary: "Create a user",
+   registerRoute(app, 'post', '/users', {
+     summary: 'Create a user',
      security: [{ bearerAuth: [] }],
      request: {
        body: {
-         content: { "application/json": { schema: CreateUserRequestSchema } },
+         content: { 'application/json': { schema: CreateUserRequestSchema } },
        },
      },
      responses: {
        201: {
-         description: "User created",
-         content: { "application/json": { schema: UserResponseSchema } },
+         description: 'User created',
+         content: { 'application/json': { schema: UserResponseSchema } },
        },
        401: {
-         description: "Unauthorized",
-         content: { "application/json": { schema: ProblemDetailSchema } },
+         description: 'Unauthorized',
+         content: { 'application/json': { schema: ProblemDetailSchema } },
        },
      },
      middleware: [authMiddleware],
-     handler: createUserHandler,
+     handler: createUserHandler(createUnitOfWork),
    });
    ```
 
@@ -128,12 +113,13 @@ Use when adding a new API endpoint to the Express app. See [docs/BACKEND.md](../
 
 ## Layer Responsibilities
 
-| Layer             | Does                                                          | Imports from                                                 |
-| ----------------- | ------------------------------------------------------------- | ------------------------------------------------------------ |
-| `api/`            | AuthN, validate input, create UoW, delegate, format response  | `api/schemas/`, `application/`, `domain/`, `infrastructure/` |
-| `application/`    | AuthZ, business logic via `uow.run()`                         | `domain/` only                                               |
-| `domain/`         | Entities, value objects, repository + UoW interfaces          | Nothing (pure TypeScript, no Zod)                            |
-| `infrastructure/` | UoW + repo implementations, Firestore Zod schemas, converters | `domain/`                                                    |
+| Layer             | Does                                                             | Imports from                                         |
+| ----------------- | ---------------------------------------------------------------- | ---------------------------------------------------- |
+| `api/app.ts`      | Composition root — wires infrastructure into middleware/handlers | `api/`, `application/`, `domain/`, `infrastructure/` |
+| `api/` (handlers) | AuthN, validate input, create UoW, delegate, format response     | `api/schemas/`, `application/`, `domain/`            |
+| `application/`    | AuthZ, business logic via `uow.run()`                            | `domain/` only                                       |
+| `domain/`         | Entities, value objects, repository + UoW interfaces             | Nothing (pure TypeScript, no Zod)                    |
+| `infrastructure/` | UoW + repo implementations, Firestore Zod schemas, converters    | `domain/`                                            |
 
 ## Error Handling
 

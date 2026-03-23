@@ -2,16 +2,14 @@ import type {
   FirestoreDataConverter,
   DocumentData,
   QueryDocumentSnapshot,
-} from "firebase-admin/firestore";
-import type { ZodType } from "zod";
+} from 'firebase-admin/firestore';
+import type { ZodType } from 'zod';
 
 /**
  * Creates a Firestore converter that validates documents with Zod on read and write.
  * Use with `.withConverter()` on every collection/doc reference.
  */
-export function createZodConverter<T>(
-  schema: ZodType<T>,
-): FirestoreDataConverter<T> {
+export function createZodConverter<T>(schema: ZodType<T>): FirestoreDataConverter<T> {
   return {
     toFirestore(doc: T): DocumentData {
       return schema.parse(doc) as DocumentData;
@@ -42,9 +40,7 @@ export function createMigratingConverter<T>(
 
       if (version < currentVersion) {
         const migrated = migrate(data);
-        snapshot.ref
-          .set(currentSchema.parse(migrated) as DocumentData)
-          .catch(console.error);
+        snapshot.ref.set(currentSchema.parse(migrated) as DocumentData).catch(console.error);
         return migrated;
       }
 

@@ -1,5 +1,5 @@
-import { onRequest } from "firebase-functions/v2/https";
-import { app } from "./api/app";
+import { onRequest } from 'firebase-functions/v2/https';
+import { app } from './api/app';
 
 // HTTP API — single Express app (fat lambda pattern)
 // All HTTP routes go through this one function.

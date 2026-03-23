@@ -1,5 +1,5 @@
 {
-  "name": "{{GITHUB_REPO}}",
+  "name": "internbot",
   "private": true,
   "scripts": {
     "dev": "concurrently \"cd backend && pnpm run build && docker compose up\" \"cd frontend && pnpm run dev\"",
@@ -30,7 +30,8 @@
     "concurrently": "9.2.1",
     "firebase-tools": "15.11.0",
     "lefthook": "2.1.4",
-    "prettier": "3.8.1"
+    "prettier": "3.8.1",
+    "prettier-plugin-tailwindcss": "0.7.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

@@ -44,7 +44,7 @@ Use **exact versions** for all production dependencies — no `^` or `~`:
 pnpm add zod --save-exact    # Produces "zod": "4.3.6" not "^4.3.6"
 ```
 
-This ensures reproducible builds across environments. Dev dependencies can use ranges.
+This applies to **all** dependencies — including dev dependencies, which also run in CI.
 
 ## Auditing
 

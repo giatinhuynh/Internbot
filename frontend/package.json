@@ -1,5 +1,5 @@
 {
-  "name": "{{GITHUB_REPO}}-frontend",
+  "name": "internbot-frontend",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",

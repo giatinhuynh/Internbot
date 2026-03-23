@@ -1,6 +1,6 @@
-import type { ErrorRequestHandler } from "express";
-import { AppError } from "../../domain/errors";
-import { ZodError } from "zod";
+import type { ErrorRequestHandler } from 'express';
+import { AppError } from '../../domain/errors';
+import { ZodError } from 'zod';
 
 const STATUS_MAP: Record<string, number> = {
   UNAUTHORIZED: 401,
@@ -33,21 +33,21 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
 
   if (err instanceof ZodError) {
     res.status(400).json({
-      type: "VALIDATION_ERROR",
-      title: "Validation Error",
+      type: 'VALIDATION_ERROR',
+      title: 'Validation Error',
       status: 400,
-      detail: "Request validation failed",
+      detail: 'Request validation failed',
       errors: err.issues,
     } satisfies ProblemDetail & { errors: unknown });
     return;
   }
 
-  console.error("Unhandled error:", err);
+  console.error('Unhandled error:', err);
   const body: ProblemDetail = {
-    type: "INTERNAL_ERROR",
-    title: "Internal Server Error",
+    type: 'INTERNAL_ERROR',
+    title: 'Internal Server Error',
     status: 500,
-    detail: "Internal server error",
+    detail: 'Internal server error',
   };
   res.status(500).json(body);
 };

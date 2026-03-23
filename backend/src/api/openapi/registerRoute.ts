@@ -1,13 +1,13 @@
-import type { IRouter, RequestHandler } from "express";
-import type { ZodOpenApiOperationObject } from "zod-openapi";
-import { registerPath } from "./registry";
+import type { IRouter, RequestHandler } from 'express';
+import type { ZodOpenApiOperationObject } from 'zod-openapi';
+import { registerPath } from './registry';
 
-type HttpMethod = "get" | "post" | "put" | "patch" | "delete";
+type HttpMethod = 'get' | 'post' | 'put' | 'patch' | 'delete';
 
-interface RouteDefinition extends Omit<ZodOpenApiOperationObject, "responses"> {
+interface RouteDefinition extends Omit<ZodOpenApiOperationObject, 'responses'> {
   middleware?: RequestHandler[];
   handler: RequestHandler;
-  responses: ZodOpenApiOperationObject["responses"];
+  responses: ZodOpenApiOperationObject['responses'];
 }
 
 /**
@@ -19,7 +19,7 @@ export function registerRoute(
   method: HttpMethod,
   path: string,
   def: RouteDefinition,
-) {
+): void {
   const { middleware = [], handler, ...openApiConfig } = def;
 
   registerPath(method, path, openApiConfig);

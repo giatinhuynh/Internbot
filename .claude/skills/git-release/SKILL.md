@@ -18,7 +18,7 @@ Use when preparing a new release from `develop` to `main`.
 
    ```bash
    git checkout develop && git pull origin develop
-   git checkout -b release/{{JIRA_PROJECT_KEY}}-{number}-{short-description}
+   git checkout -b release/IC-{number}-{short-description}
    ```
 
 4. Bump version, update changelog, final fixes. Commit with:
@@ -26,7 +26,7 @@ Use when preparing a new release from `develop` to `main`.
    ```
    chore(release): prepare v{X.Y.Z}
 
-   Refs: {{JIRA_PROJECT_KEY}}-{number}
+   Refs: IC-{number}
    ```
 
 5. Run full checks:

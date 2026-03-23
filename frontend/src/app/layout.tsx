@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
-import { Providers } from "@/components/providers";
-import "./globals.css";
+import type { Metadata } from 'next';
+import { Providers } from '@/components/providers';
+import './globals.css';
 
 export const metadata: Metadata = {
-  title: "{{PROJECT_NAME}}",
-  description: "{{PROJECT_NAME}}",
+  title: 'Internbot',
+  description: 'Internbot',
 };
 
 export default function RootLayout({

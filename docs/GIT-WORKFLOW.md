@@ -12,7 +12,7 @@
 
 ## Branch Naming
 
-Format: `{type}/{{JIRA_PROJECT_KEY}}-{number}-{short-description}`
+Format: `{type}/IC-{number}-{short-description}`
 
 | Type        | Source branch | Target             |
 | ----------- | ------------- | ------------------ |
@@ -30,7 +30,7 @@ Format: `{type}/{{JIRA_PROJECT_KEY}}-{number}-{short-description}`
 ```
 {type}({scope}): {description}
 
-Refs: {{JIRA_PROJECT_KEY}}-{number}
+Refs: IC-{number}
 ```
 
 Types: `feat`, `fix`, `refactor`, `chore`, `test`, `docs`, `perf`, `ci`
@@ -52,11 +52,11 @@ If a production fix is needed while a release is in staging, use `hotfix/*` (bra
 
 ## Deployment
 
-| Branch      | Environment | GCP Project                  | Lifecycle |
-| ----------- | ----------- | ---------------------------- | --------- |
-| `develop`   | dev         | `{{GCP_PROJECT_ID}}-dev`     | Permanent |
-| `release/*` | staging     | `{{GCP_PROJECT_ID}}-staging` | Permanent |
-| `main`      | prod        | `{{GCP_PROJECT_ID}}-prod`    | Permanent |
+| Branch      | Environment | GCP Project                | Lifecycle |
+| ----------- | ----------- | -------------------------- | --------- |
+| `develop`   | dev         | `<GCP_PROJECT_ID>-dev`     | Permanent |
+| `release/*` | staging     | `<GCP_PROJECT_ID>-staging` | Permanent |
+| `main`      | prod        | `<GCP_PROJECT_ID>-prod`    | Permanent |
 
 Trigger: auto on push.
 
@@ -75,5 +75,5 @@ Key patterns:
 
 ## Jira
 
-- Project: `{{JIRA_PROJECT_KEY}}`
-- URL: `{{JIRA_BASE_URL}}/browse/{{JIRA_PROJECT_KEY}}-XXX`
+- Project: `IC`
+- URL: `https://internbot.atlassian.net/browse/IC-XXX`

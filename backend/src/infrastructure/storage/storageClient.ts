@@ -1,3 +1,6 @@
-import { getStorage } from "firebase-admin/storage";
+import '../config/firebaseAdmin';
+import { getStorage, type Storage } from 'firebase-admin/storage';
 
-export const bucket = getStorage().bucket();
+export function getBucket(name?: string): ReturnType<Storage['bucket']> {
+  return getStorage().bucket(name);
+}

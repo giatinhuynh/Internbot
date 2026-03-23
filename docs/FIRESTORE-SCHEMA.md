@@ -17,13 +17,13 @@ Every Firestore collection gets a Zod schema in `backend/src/infrastructure/fire
 
 ```typescript
 // infrastructure/firestore/schemas/user.ts
-import { z } from "zod";
-import { Timestamp } from "firebase-admin/firestore";
+import { z } from 'zod';
+import { Timestamp } from 'firebase-admin/firestore';
 
 export const UserSchema = z.object({
   name: z.string().min(1),
   email: z.email(),
-  role: z.enum(["admin", "member", "viewer"]),
+  role: z.enum(['admin', 'member', 'viewer']),
   organisationId: z.string(),
   createdAt: z.instanceof(Timestamp),
   _schemaVersion: z.literal(1),
@@ -36,18 +36,15 @@ export const UserSchema = z.object({
 Always access Firestore through a converter — never raw:
 
 ```typescript
-// infrastructure/firestore/collections.ts (created when adding the first collection)
-import { db } from "./firestoreClient";
-import { createZodConverter } from "./zodConverter";
-import { UserSchema } from "./schemas/user";
+// infrastructure/firestore/collections.ts — create this file when adding the first collection
+import { db } from './firestoreClient';
+import { createZodConverter } from './zodConverter';
+import { UserSchema } from './schemas/user';
 
 const userConverter = createZodConverter(UserSchema);
 
 export const usersCollection = (orgId: string) =>
-  db
-    .collection("users")
-    .where("organisationId", "==", orgId)
-    .withConverter(userConverter);
+  db.collection('users').where('organisationId', '==', orgId).withConverter(userConverter);
 ```
 
 ```typescript

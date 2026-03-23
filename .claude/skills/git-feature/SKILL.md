@@ -13,7 +13,7 @@ Use when starting a new feature or bug fix from a Jira ticket.
 2. Create feature branch:
 
    ```bash
-   git checkout -b feature/{{JIRA_PROJECT_KEY}}-{number}-{short-description}
+   git checkout -b feature/IC-{number}-{short-description}
    ```
 
 3. Implement the feature, committing with conventional commits:
@@ -21,7 +21,7 @@ Use when starting a new feature or bug fix from a Jira ticket.
    ```
    feat({scope}): {description}
 
-   Refs: {{JIRA_PROJECT_KEY}}-{number}
+   Refs: IC-{number}
    ```
 
 4. Run checks before pushing:
