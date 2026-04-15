@@ -1,4 +1,4 @@
-name: Deploy (reusable)
+name: Deploy Firebase Functions (reusable)
 
 on:
   workflow_call:
@@ -19,7 +19,7 @@ on:
         description: Firebase deploy --only targets (e.g. "functions,firestore,storage")
         required: false
         type: string
-        default: functions,firestore,storage
+        default: functions
 
 permissions:
   id-token: write
@@ -27,7 +27,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy ${{ inputs.firebase_project_id }}
+    name: Deploy Functions (${{ inputs.firebase_project_id }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
