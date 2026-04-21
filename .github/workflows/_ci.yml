@@ -71,10 +71,22 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      # Cache .next/cache (webpack/SWC module graph). Still beneficial even
+      # though the frontend ships as a static export — Next builds it via the
+      # same toolchain. Key includes source files so code changes bust it;
+      # restore-keys widen to lockfile-only for partial reuse.
+      - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: frontend/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}-${{ hashFiles('frontend/src/**/*.{ts,tsx,js,jsx}', 'frontend/**/*.{json,mjs,ts}') }}
+          restore-keys: |
+            next-${{ runner.os }}-${{ hashFiles('**/pnpm-lock.yaml') }}-
+            next-${{ runner.os }}-
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build frontend
+      - name: Build frontend (static export)
         run: pnpm --filter frontend run build
 
   test-frontend:
@@ -116,9 +128,26 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Pre-build the Firebase emulator Docker image with GHA layer cache, then
+      # docker-compose will use this already-built image (same tag compose
+      # produces by default: <project>-<service>:latest). Saves ~30-60s on
+      # cache hit by skipping the apt-get + firebase-tools install layers.
+      - uses: docker/setup-buildx-action@4d04d5d9486b7bd6fa91e7baf45bbb4f8b9deedd # v4.0.0
+
+      - name: Build Firebase emulator image (cached)
+        uses: docker/build-push-action@bcafcacb16a39f128d818304e6c9c0c18556b85f # v7.1.0
+        with:
+          context: .
+          file: docker/firebase-emulator/Dockerfile
+          tags: internbot-firebase-emulators:latest
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
       - name: Start Firebase emulators
         # `docker compose up -d --wait` (via pnpm run emulator) blocks until
-        # the healthcheck defined in docker-compose.yml reports healthy.
+        # the healthcheck defined in docker-compose.yml reports healthy. Image
+        # is already built above, so compose skips the build step.
         run: pnpm run emulator
 
       - name: Run all backend tests with coverage
