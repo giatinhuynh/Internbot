@@ -14,26 +14,27 @@ Normative cross-layer error-handling rules for the backend. Wire format is in [d
 
 ### Who catches (answer to "throw vs try/catch")
 
-| Layer | Catches errors? | Why |
-| --- | --- | --- |
-| `domain/` | **No** | Value object constructors throw `ValidationError` and return; entity methods throw `DomainError`. No try/catch inside domain. |
-| `application/` | **No** | Command/query handlers let errors bubble. Wrapping every step in try/catch defeats the "let `next(err)` handle it" pattern. |
-| `infrastructure/` | **Yes — but only to translate or log+rethrow** | Firestore driver errors must never reach application code as `grpc.Status` or `FirebaseError`. Repository impls catch, decide: known shape → translate to `DomainError`; unknown → log the infra details + rethrow. |
-| `api/middleware/errorHandler.ts` | **Yes — single catch-all** | The *only* place that converts internal errors to HTTP. Routes call `next(err)`; the errorHandler renders the RFC 9457 envelope. |
-| Route handler (`api/routes/*.ts`) | One outer try/catch only, per handler | Pattern: `try { ... } catch (err) { next(err) }`. Never inspect the error or inline a response — always forward to the errorHandler. |
+| Layer                             | Catches errors?                                | Why                                                                                                                                                                                                                 |
+| --------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain/`                         | **No**                                         | Value object constructors throw `ValidationError` and return; entity methods throw `DomainError`. No try/catch inside domain.                                                                                       |
+| `application/`                    | **No**                                         | Command/query handlers let errors bubble. Wrapping every step in try/catch defeats the "let `next(err)` handle it" pattern.                                                                                         |
+| `infrastructure/`                 | **Yes — but only to translate or log+rethrow** | Firestore driver errors must never reach application code as `grpc.Status` or `FirebaseError`. Repository impls catch, decide: known shape → translate to `DomainError`; unknown → log the infra details + rethrow. |
+| `api/middleware/errorHandler.ts`  | **Yes — single catch-all**                     | The _only_ place that converts internal errors to HTTP. Routes call `next(err)`; the errorHandler renders the RFC 9457 envelope.                                                                                    |
+| Route handler (`api/routes/*.ts`) | One outer try/catch only, per handler          | Pattern: `try { ... } catch (err) { next(err) }`. Never inspect the error or inline a response — always forward to the errorHandler.                                                                                |
+
 5. **Validation origin lives with the type.** Request-body validation is at the api boundary (Zod in `api/schemas/`). Storage-shape validation is at the infra boundary (Zod in `infrastructure/firestore/schemas/`). Domain invariants are enforced in value-object constructors (throw `ValidationError` on invalid input).
 
 ## Error taxonomy
 
-| Class | Layer | HTTP coupling | When to use |
-| --- | --- | --- | --- |
-| `NotFoundError` | domain | none | Resource doesn't exist (or caller has no visibility) |
-| `ForbiddenError` | domain | none | Role or ownership mismatch |
-| `ValidationError` | domain | none | Semantic validation failure (business rule violated, required field missing). Carries optional `fields: FieldIssue[]` |
-| `ConflictError` | domain | none | Resource state conflict (duplicate, wrong workflow state) |
-| `PreconditionFailedError` | domain | none | `If-Match` ETag mismatch |
-| `MethodNotAllowedError` | domain | none | Route valid for URL but not caller's role. Carries `allow: string` |
-| `ApiError` | api | status code required | HTTP-specific failures with no domain equivalent (e.g. malformed JSON → 400, rate limit → 429) |
+| Class                     | Layer  | HTTP coupling        | When to use                                                                                                           |
+| ------------------------- | ------ | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `NotFoundError`           | domain | none                 | Resource doesn't exist (or caller has no visibility)                                                                  |
+| `ForbiddenError`          | domain | none                 | Role or ownership mismatch                                                                                            |
+| `ValidationError`         | domain | none                 | Semantic validation failure (business rule violated, required field missing). Carries optional `fields: FieldIssue[]` |
+| `ConflictError`           | domain | none                 | Resource state conflict (duplicate, wrong workflow state)                                                             |
+| `PreconditionFailedError` | domain | none                 | `If-Match` ETag mismatch                                                                                              |
+| `MethodNotAllowedError`   | domain | none                 | Route valid for URL but not caller's role. Carries `allow: string`                                                    |
+| `ApiError`                | api    | status code required | HTTP-specific failures with no domain equivalent (e.g. malformed JSON → 400, rate limit → 429)                        |
 
 All `DomainError`s carry an optional `reason: string` fine sub-code (spec §7.0) and `fields: FieldIssue[]` for 400/422 validation failures.
 
@@ -115,17 +116,17 @@ Route handlers **never** inline `res.status(xxx).json(...)`. Always `next(err)`.
 
 Infrastructure has **no dedicated error class**. Raw driver errors fall into three buckets at the repository boundary:
 
-| Bucket | What it looks like | Translation |
-| --- | --- | --- |
-| **Known, user-facing** | Firestore `NOT_FOUND` on update (doc was deleted mid-txn), `ALREADY_EXISTS` on explicit-id create, `FAILED_PRECONDITION` when a guarded update no longer matches | Catch, rethrow as the matching `DomainError` subclass (`NotFoundError`, `ConflictError('natural_key_exists')`, `PreconditionFailedError`). The caller (application/domain) now sees a type it understands. |
-| **Transient, driver-handled** | `ABORTED` inside a transaction (contention), network blip that gRPC will retry | **Don't catch.** Let it bubble; `adminDb.runTransaction` retries automatically. If it escapes after retries, it becomes the next bucket. |
-| **Unexpected / system failures** | Quota exhausted, permission denied on the service account, Firestore outage, unexpected driver shape | Catch at the infra boundary → `logInfraError(op, ctx, err)` with full context → rethrow as-is. The api `errorHandler` catches unknown errors and renders `500 Internal Server Error` with a generic message. |
+| Bucket                           | What it looks like                                                                                                                                               | Translation                                                                                                                                                                                                  |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Known, user-facing**           | Firestore `NOT_FOUND` on update (doc was deleted mid-txn), `ALREADY_EXISTS` on explicit-id create, `FAILED_PRECONDITION` when a guarded update no longer matches | Catch, rethrow as the matching `DomainError` subclass (`NotFoundError`, `ConflictError('natural_key_exists')`, `PreconditionFailedError`). The caller (application/domain) now sees a type it understands.   |
+| **Transient, driver-handled**    | `ABORTED` inside a transaction (contention), network blip that gRPC will retry                                                                                   | **Don't catch.** Let it bubble; `adminDb.runTransaction` retries automatically. If it escapes after retries, it becomes the next bucket.                                                                     |
+| **Unexpected / system failures** | Quota exhausted, permission denied on the service account, Firestore outage, unexpected driver shape                                                             | Catch at the infra boundary → `logInfraError(op, ctx, err)` with full context → rethrow as-is. The api `errorHandler` catches unknown errors and renders `500 Internal Server Error` with a generic message. |
 
 Why no `InfrastructureError` class:
 
 - User-facing infra failures already have a domain meaning (`NotFoundError`, `ConflictError`). A separate class would duplicate the hierarchy and force the errorHandler to carry two mapping tables.
 - Outages and quota errors are opaque `500`s to the client anyway — an explicit class wouldn't change the wire format.
-- The one case that *does* need special treatment (external dependency down) is modelled as `ServiceUnavailableError extends DomainError` → 503 when we need it (Phase 11 AI endpoints). We'll add that class when the first dependency needs it, not before.
+- The one case that _does_ need special treatment (external dependency down) is modelled as `ServiceUnavailableError extends DomainError` → 503 when we need it (Phase 11 AI endpoints). We'll add that class when the first dependency needs it, not before.
 
 Rule: **infra translates known errors at the boundary; everything else is a bug that the 500 fallback catches.** Never let `grpc.Status`, `FirebaseError`, or `code: 'failed-precondition'` reach `application/` or `domain/`.
 
@@ -141,24 +142,24 @@ Every repository method wraps its body with a small translation helper. The help
 // infrastructure/firestore/translateFirestoreErrors.ts
 export async function translateFirestoreErrors<T>(
   fn: () => Promise<T>,
-  ctx: { op: string; id?: string }
+  ctx: { op: string; id?: string },
 ): Promise<T> {
   try {
-    return await fn()
+    return await fn();
   } catch (err) {
     if (isFirestoreNotFound(err)) {
-      throw new NotFoundError(ctx.op.split('.')[0]!, ctx.id)
+      throw new NotFoundError(ctx.op.split(".")[0]!, ctx.id);
     }
     if (isFirestoreAlreadyExists(err)) {
-      throw new ConflictError('Resource already exists', 'natural_key_exists')
+      throw new ConflictError("Resource already exists", "natural_key_exists");
     }
     if (isFirestorePreconditionFailed(err)) {
-      throw new PreconditionFailedError()
+      throw new PreconditionFailedError();
     }
     // Unknown driver error — log infra detail here (one-time, at the boundary),
     // then rethrow. The global catch converts it to 500 Internal Server Error.
-    console.error(`[infra] ${ctx.op}`, { id: ctx.id, err })
-    throw err
+    console.error(`[infra] ${ctx.op}`, { id: ctx.id, err });
+    throw err;
   }
 }
 ```
@@ -204,13 +205,13 @@ Rules:
 
 ## Validation strategy by layer
 
-| What | Where | Mechanism | Error |
-| --- | --- | --- | --- |
-| Request body shape | `api/schemas/<resource>.ts` | Zod `.safeParse` | `ApiError(400, 'invalid_body')` with `fields` from Zod issues |
-| Query-param enum values | `api/schemas/<resource>.ts` | Zod enum | `ApiError(400)` |
-| Business rules / required combos | `application/commands|queries/<name>.ts` | `if (...) throw` | `ValidationError` with `reason` + `fields` → 422 |
-| Domain invariants | `domain/valueObjects/<vo>.ts` (in constructors) | `if (...) throw` | `ValidationError` → 422 |
-| Storage shape on read | `infrastructure/firestore/schemas/<name>.ts` via `createZodConverter` | Converter throws if parse fails | Bubbles to 500 — storage-shape mismatch is a bug, not a user error |
+| What                             | Where                                                                 | Mechanism                       | Error                                                              |
+| -------------------------------- | --------------------------------------------------------------------- | ------------------------------- | ------------------------------------------------------------------ | ------------------------------------------------ |
+| Request body shape               | `api/schemas/<resource>.ts`                                           | Zod `.safeParse`                | `ApiError(400, 'invalid_body')` with `fields` from Zod issues      |
+| Query-param enum values          | `api/schemas/<resource>.ts`                                           | Zod enum                        | `ApiError(400)`                                                    |
+| Business rules / required combos | `application/commands                                                 | queries/<name>.ts`              | `if (...) throw`                                                   | `ValidationError` with `reason` + `fields` → 422 |
+| Domain invariants                | `domain/valueObjects/<vo>.ts` (in constructors)                       | `if (...) throw`                | `ValidationError` → 422                                            |
+| Storage shape on read            | `infrastructure/firestore/schemas/<name>.ts` via `createZodConverter` | Converter throws if parse fails | Bubbles to 500 — storage-shape mismatch is a bug, not a user error |
 
 ## Logging strategy
 

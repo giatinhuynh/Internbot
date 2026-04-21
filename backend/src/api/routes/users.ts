@@ -2,14 +2,8 @@ import { Router, type Router as ExpressRouter } from 'express'
 import type { Request, Response, NextFunction } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth'
 import { ApiError } from '../errors'
-import {
-  patchUserRequestSchema,
-  FORBIDDEN_TOP_LEVEL_FIELDS,
-} from '../schemas/user'
-import {
-  toUpdateUserProfileCommand,
-  toUserResponse,
-} from '../mappers/user'
+import { patchUserRequestSchema, FORBIDDEN_TOP_LEVEL_FIELDS } from '../schemas/user'
+import { toUpdateUserProfileCommand, toUserResponse } from '../mappers/user'
 import { resolveUserId } from '../utils/resolve-user-id'
 import { GetUserQueryHandler } from '../../application/queries/get-user'
 import { UpdateUserProfileCommandHandler } from '../../application/commands/update-user-profile'
@@ -75,7 +69,11 @@ export function createUsersRouter(deps: UsersRouterDeps): ExpressRouter {
       }
 
       if (Object.keys(parsed.data.studentProfile).length === 0) {
-        next(new ApiError(422, 'Unprocessable Entity', 'Request body is empty', { reason: 'empty_body' }))
+        next(
+          new ApiError(422, 'Unprocessable Entity', 'Request body is empty', {
+            reason: 'empty_body',
+          })
+        )
         return
       }
 

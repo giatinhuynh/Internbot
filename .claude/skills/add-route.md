@@ -43,34 +43,39 @@ For a standard route `METHOD /api/v1/<resource>[/:id[/<action>]]`, the CQRS casc
 1. **[`backend/src/api/schemas/<resource>.ts`](../../backend/src/api/schemas/)** — Zod request body schema. Example:
 
    ```typescript
-   import { z } from 'zod'
+   import { z } from "zod";
 
-   export const createFooRequestSchema = z.object({
-     name: z.string().min(1).max(200),
-   }).strict()
+   export const createFooRequestSchema = z
+     .object({
+       name: z.string().min(1).max(200),
+     })
+     .strict();
 
-   export type CreateFooRequest = z.infer<typeof createFooRequestSchema>
+   export type CreateFooRequest = z.infer<typeof createFooRequestSchema>;
    ```
 
 2. **[`backend/src/api/dto/<resource>.ts`](../../backend/src/api/dto/)** — response DTO (ISO timestamps, no `firebaseUid` or persistence fields):
 
    ```typescript
    export interface FooResponse {
-     id: string
-     name: string
-     createdAt: string  // ISO 8601 UTC
+     id: string;
+     name: string;
+     createdAt: string; // ISO 8601 UTC
    }
    ```
 
 3. **[`backend/src/api/mappers/<resource>.ts`](../../backend/src/api/mappers/)** — request DTO → command payload; application result → response DTO:
 
    ```typescript
-   import type { RequestActor } from '../../application/actor'
-   import type { FooResult } from '../../application/models/foo'
-   import type { CreateFooCommand } from '../../application/commands/createFoo'
+   import type { RequestActor } from "../../application/actor";
+   import type { FooResult } from "../../application/models/foo";
+   import type { CreateFooCommand } from "../../application/commands/createFoo";
 
-   export function toCreateFooCommand(actor: RequestActor, body: CreateFooRequest): CreateFooCommand {
-     return { actor, name: body.name }
+   export function toCreateFooCommand(
+     actor: RequestActor,
+     body: CreateFooRequest,
+   ): CreateFooCommand {
+     return { actor, name: body.name };
    }
 
    export function toFooResponse(result: FooResult): FooResponse {
@@ -78,45 +83,55 @@ For a standard route `METHOD /api/v1/<resource>[/:id[/<action>]]`, the CQRS casc
        id: result.foo.id,
        name: result.foo.name,
        createdAt: result.foo.createdAt.toISOString(),
-     }
+     };
    }
    ```
 
 4. **[`backend/src/api/routes/<resource>.ts`](../../backend/src/api/routes/)** — thin handler (validate → build command → dispatch → query for response body → serialize):
 
    ```typescript
-   import { Router, type Router as ExpressRouter } from 'express'
-   import type { Request, Response, NextFunction } from 'express'
-   import type { AuthenticatedRequest } from '../middleware/auth'
-   import { ApiError } from '../errors'
-   import { createFooRequestSchema } from '../schemas/foo'
-   import { handleCreateFoo } from '../../application/commands/createFoo'
-   import { handleGetFoo } from '../../application/queries/getFoo'
-   import { toCreateFooCommand, toFooResponse } from '../mappers/foo'
-   import type { UnitOfWork } from '../../application/unitOfWork'
+   import { Router, type Router as ExpressRouter } from "express";
+   import type { Request, Response, NextFunction } from "express";
+   import type { AuthenticatedRequest } from "../middleware/auth";
+   import { ApiError } from "../errors";
+   import { createFooRequestSchema } from "../schemas/foo";
+   import { handleCreateFoo } from "../../application/commands/createFoo";
+   import { handleGetFoo } from "../../application/queries/getFoo";
+   import { toCreateFooCommand, toFooResponse } from "../mappers/foo";
+   import type { UnitOfWork } from "../../application/unitOfWork";
 
-   const router: ExpressRouter = Router()
+   const router: ExpressRouter = Router();
 
    export function createFooRouter(deps: { uow: UnitOfWork }): ExpressRouter {
-     router.post('/', async (req: Request, res: Response, next: NextFunction) => {
-       try {
-         const parsed = createFooRequestSchema.safeParse(req.body)
-         if (!parsed.success) return next(new ApiError(400, 'Bad Request', parsed.error.issues[0]!.message))
+     router.post(
+       "/",
+       async (req: Request, res: Response, next: NextFunction) => {
+         try {
+           const parsed = createFooRequestSchema.safeParse(req.body);
+           if (!parsed.success)
+             return next(
+               new ApiError(
+                 400,
+                 "Bad Request",
+                 parsed.error.issues[0]!.message,
+               ),
+             );
 
-         const { actor } = req as AuthenticatedRequest
-         const cmd = toCreateFooCommand(actor, parsed.data)
-         const { id } = await handleCreateFoo(cmd, deps)
+           const { actor } = req as AuthenticatedRequest;
+           const cmd = toCreateFooCommand(actor, parsed.data);
+           const { id } = await handleCreateFoo(cmd, deps);
 
-         const { record } = await handleGetFoo({ actor, targetId: id }, deps)
-         res.setHeader('Location', `/api/v1/foos/${id}`)
-         res.setHeader('ETag', record.etag)
-         res.status(201).json(toFooResponse(record))
-       } catch (err) {
-         next(err)
-       }
-     })
+           const { record } = await handleGetFoo({ actor, targetId: id }, deps);
+           res.setHeader("Location", `/api/v1/foos/${id}`);
+           res.setHeader("ETag", record.etag);
+           res.status(201).json(toFooResponse(record));
+         } catch (err) {
+           next(err);
+         }
+       },
+     );
 
-     return router
+     return router;
    }
    ```
 
@@ -125,42 +140,48 @@ For a standard route `METHOD /api/v1/<resource>[/:id[/<action>]]`, the CQRS casc
 5. **[`backend/src/application/commands/<name>.ts`](../../backend/src/application/commands/)** or **`application/queries/<name>.ts`** — handler:
 
    ```typescript
-   import type { RequestActor } from '../actor'
-   import type { UnitOfWork } from '../unitOfWork'
-   import { ForbiddenError } from '../../domain/errors'
+   import type { RequestActor } from "../actor";
+   import type { UnitOfWork } from "../unitOfWork";
+   import { ForbiddenError } from "../../domain/errors";
 
    export interface CreateFooCommand {
-     actor: RequestActor
-     name: string
+     actor: RequestActor;
+     name: string;
    }
 
    export interface CreateFooResult {
-     id: string
+     id: string;
    }
 
    export interface CreateFooDeps {
-     uow: UnitOfWork
+     uow: UnitOfWork;
    }
 
-   export async function handleCreateFoo(cmd: CreateFooCommand, deps: CreateFooDeps): Promise<CreateFooResult> {
-     if (cmd.actor.role !== 'coordinator') {
-       throw new ForbiddenError('Coordinator role required', 'role_restricted_action')
+   export async function handleCreateFoo(
+     cmd: CreateFooCommand,
+     deps: CreateFooDeps,
+   ): Promise<CreateFooResult> {
+     if (cmd.actor.role !== "coordinator") {
+       throw new ForbiddenError(
+         "Coordinator role required",
+         "role_restricted_action",
+       );
      }
      return deps.uow.execute(async (ctx) => {
-       const { id } = await ctx.foos.create({ name: cmd.name })
-       return { id }
-     })
+       const { id } = await ctx.foos.create({ name: cmd.name });
+       return { id };
+     });
    }
    ```
 
 6. **[`backend/src/application/models/<name>.ts`](../../backend/src/application/models/)** — application DTO, only if introducing a new read model:
 
    ```typescript
-   import type { Foo } from '../../domain/entities/foo'
+   import type { Foo } from "../../domain/entities/foo";
 
    export interface FooResult {
-     foo: Foo
-     etag: string
+     foo: Foo;
+     etag: string;
    }
    ```
 
@@ -187,8 +208,8 @@ For a standard route `METHOD /api/v1/<resource>[/:id[/<action>]]`, the CQRS casc
 9. **[`backend/src/api/routes/index.ts`](../../backend/src/api/routes/index.ts)** — import and mount:
 
    ```typescript
-   import { createFooRouter } from './foo'
-   router.use('/foos', createFooRouter(deps))
+   import { createFooRouter } from "./foo";
+   router.use("/foos", createFooRouter(deps));
    ```
 
 ## Step 3 — Tests

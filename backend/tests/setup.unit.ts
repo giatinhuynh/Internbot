@@ -77,7 +77,8 @@ export function buildMockUow(users: MockUserRepository = buildMockUserRepository
   users: MockUserRepository
 } {
   const uow: UnitOfWork = {
-    execute: async (work) => work({ users: users as unknown as UserRepository } as UnitOfWorkContext),
+    execute: async (work) =>
+      work({ users: users as unknown as UserRepository } as UnitOfWorkContext),
   }
   return { uow, users }
 }

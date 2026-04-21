@@ -56,9 +56,10 @@ export class FirestoreUserRepository implements UserRepository {
           email: input.email,
           role: input.role,
           status: 'active',
-          onboardingStage: input.studentProfile?.profileStatus === 'complete'
-            ? 'profile_complete'
-            : 'profile_pending',
+          onboardingStage:
+            input.studentProfile?.profileStatus === 'complete'
+              ? 'profile_complete'
+              : 'profile_pending',
           createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
           _schemaVersion: USER_SCHEMA_VERSION,
@@ -117,9 +118,7 @@ function toUserRecord(
 ): UserRecord {
   const parsed = userStorageSchema.safeParse(raw)
   if (!parsed.success) {
-    throw new Error(
-      `users/${id} storage-shape validation failed: ${parsed.error.message}`
-    )
+    throw new Error(`users/${id} storage-shape validation failed: ${parsed.error.message}`)
   }
   const storage: UserStorage = parsed.data
   const user = mapStorageToUser(id, storage)

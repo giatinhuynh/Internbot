@@ -1,4 +1,4 @@
-import type { UserRepository } from "../../domain/repositories/user-repository"
+import type { UserRepository } from '../../domain/repositories/user-repository'
 
 /**
  * UnitOfWork — coordinates a session of related reads and writes.

@@ -101,8 +101,7 @@ export class UpdateUserProfileCommandHandler {
             {
               field: 'studentProfile.studentNumber',
               code: 'immutable',
-              message:
-                'studentNumber is set once at first POST /auth/sync and cannot be changed',
+              message: 'studentNumber is set once at first POST /auth/sync and cannot be changed',
             },
           ]
         )

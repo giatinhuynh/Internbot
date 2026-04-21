@@ -1,8 +1,4 @@
-import {
-  NotFoundError,
-  ConflictError,
-  PreconditionFailedError,
-} from '../../domain/errors'
+import { NotFoundError, ConflictError, PreconditionFailedError } from '../../domain/errors'
 
 /**
  * Wrap a Firestore operation with driver-error translation.

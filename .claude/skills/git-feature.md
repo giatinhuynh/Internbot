@@ -64,11 +64,13 @@ EOF
 - **PR title**: `[IC-XX] <type>: <summary>` — the `[IC-XX]` prefix is what Atlassian's GitHub integration uses to auto-link and auto-transition
 - **PR body**: must contain `Refs IC-XX` (or `Closes IC-XX` when merging fully resolves the ticket) on its own line
 - **Commit messages**: follow Conventional Commits; include `IC-XX` as the last line of the body (trailer) so every commit links:
+
   ```
   feat(auth): implement POST /auth/sync
-  
+
   IC-XX
   ```
+
 - Start as a draft until ready for review
 
 ## After the PR is merged

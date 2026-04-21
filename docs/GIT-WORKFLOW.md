@@ -18,11 +18,11 @@ hotfix/*     ← urgent production fixes (branched from main)
 
 ## Branch Naming
 
-| Type    | Pattern                          | Example                             |
-| ------- | -------------------------------- | ----------------------------------- |
-| Feature | `feature/IC-XX-{kebab-case}`     | `feature/IC-57-phase-1-identity`    |
-| Hotfix  | `hotfix/IC-XX-{kebab-case}`      | `hotfix/IC-91-auth-token-expiry`    |
-| Release | `release/{semver}`               | `release/1.3.0`                     |
+| Type    | Pattern                      | Example                          |
+| ------- | ---------------------------- | -------------------------------- |
+| Feature | `feature/IC-XX-{kebab-case}` | `feature/IC-57-phase-1-identity` |
+| Hotfix  | `hotfix/IC-XX-{kebab-case}`  | `hotfix/IC-91-auth-token-expiry` |
+| Release | `release/{semver}`           | `release/1.3.0`                  |
 
 Feature and hotfix branches always carry the Jira ticket key. Release branches are versioned, not ticket-scoped.
 
@@ -88,16 +88,75 @@ PR body must include a `Jira` section with `Refs IC-XX` (or `Closes IC-XX`):
 
 ```markdown
 ## Summary
+
 - …
 
 ## Jira
+
 - Refs IC-57
 
 ## Test plan
+
 - [ ] …
 ```
 
 The `[IC-XX]` prefix is what Atlassian's GitHub app reads for the auto-link in the Jira ticket's development panel.
+
+## Overlapping tickets
+
+Real work doesn't always map one PR to one ticket. Four common overlap cases and how we handle them:
+
+### 1. One PR contributes to multiple tickets
+
+Example: a backend phase PR that partially implements several frontend `US-*` stories.
+
+- **PR title**: use the primary ticket as `[IC-XX]` (the one the PR is *most* about — usually the backend phase Story itself).
+- **PR body** — list all tickets in the `Jira` section:
+  ```markdown
+  ## Jira
+  - Closes IC-57         # primary — this PR fully delivers this ticket
+  - Refs IC-26, IC-27    # contributes partial work; these stay open
+  ```
+- **Commit message** — multiple trailers, one per line (Atlassian picks up all):
+  ```
+  feat(backend): implement Phase 1
+
+  IC-57
+  IC-26
+  IC-27
+  ```
+
+### 2. One ticket needs multiple PRs
+
+Example: a large story that takes a scaffold PR, a routes PR, and a tests PR.
+
+- **Preferred**: break the ticket into sub-tasks in Jira first (one per PR). Each PR then references its sub-task (`IC-XX-1`, `IC-XX-2`, …) with `Closes`; the parent ticket auto-completes when all sub-tasks are done.
+- **Alternative**: all PRs `Refs IC-XX`; the last one uses `Closes IC-XX`. Earlier PRs use `Refs` so the ticket doesn't transition to Done prematurely.
+
+### 3. Interdependent tickets
+
+Example: Phase 2 backend blocks Phase 2 frontend; or Phase 5 requires Phase 4 to be merged first.
+
+- **Model the dependency in Jira**, not in the PR. Use issue links:
+  - `is blocked by` — A can't start until B merges (frontend frequently blocked by backend)
+  - `blocks` — reverse of above (set from the blocker side)
+  - `relates to` — informational, no enforcement
+- The PR body should call out the dependency in its `Jira` section:
+  ```markdown
+  ## Jira
+  - Closes IC-58
+  - Depends on IC-57 (merged)
+  ```
+- Do not open a PR for a ticket whose blockers are still `To Do` unless the work can stub / mock the missing piece. If you do, mark the PR as **Draft** until the blocker merges.
+
+### 4. Two in-flight PRs touch overlapping code
+
+Git-level, not Jira-level. Normal PR discipline:
+
+- Whoever merges first wins. The later PR rebases onto the updated `develop` and resolves the conflict.
+- If both PRs genuinely need the same edit, extract the shared change into its own tiny prep-PR first, merge it, then both downstream PRs rebase on it.
+- Talk to the other author. Coordination beats merge-conflict resolution every time.
+- Never "claim" a file by committing to `develop` out-of-band. Shared code lives behind PRs.
 
 ## Merge Strategy
 

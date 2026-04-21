@@ -3,6 +3,7 @@ import { User, USER_SCHEMA_VERSION } from '../../../domain/entities/user'
 import { StudentProfile } from '../../../domain/value-objects/student-profile'
 import { AcademicInfo } from '../../../domain/value-objects/academic-info'
 import type { UserStorage } from '../schemas/user'
+import { Timestamp as FsTimestamp } from '../../config/firebase-admin'
 
 /**
  * Mappers between Firestore storage shape (Timestamp-based) and the domain
@@ -17,7 +18,9 @@ function tsToDate(ts: Timestamp | undefined): Date | undefined {
   return ts ? ts.toDate() : undefined
 }
 
-function mapAcademicInfo(a: NonNullable<NonNullable<UserStorage['studentProfile']>['academicInfo']>): AcademicInfo {
+function mapAcademicInfo(
+  a: NonNullable<NonNullable<UserStorage['studentProfile']>['academicInfo']>
+): AcademicInfo {
   return new AcademicInfo(
     a.programName,
     a.programLevel,
@@ -63,8 +66,13 @@ export function mapStorageToUser(id: string, storage: UserStorage): User {
 
 /**
  * Build a write-payload for Firestore from an `AcademicInfo` value object.
- * `confirmedAt` is never written here — the repository sets it via a dedicated
- * `markAcademicInfoConfirmed` operation using `FieldValue.serverTimestamp`.
+ *
+ * `confirmedAt`: on the FIRST transition to `profileStatus: complete`, the
+ * repository's `markAcademicInfoConfirmed` method writes
+ * `FieldValue.serverTimestamp()` to this nested field. On every subsequent
+ * write we preserve the already-set `Date` by translating it back to a
+ * Firestore `Timestamp` here — otherwise rewriting `academicInfo` would
+ * erase `confirmedAt` from the document.
  */
 export function academicInfoToStorage(a: AcademicInfo): Record<string, unknown> {
   const out: Record<string, unknown> = {
@@ -79,6 +87,7 @@ export function academicInfoToStorage(a: AcademicInfo): Record<string, unknown> 
   if (a.majors !== undefined) out['majors'] = a.majors
   if (a.minors !== undefined) out['minors'] = a.minors
   if (a.notes !== undefined) out['notes'] = a.notes
+  if (a.confirmedAt !== undefined) out['confirmedAt'] = FsTimestamp.fromDate(a.confirmedAt)
   return out
 }
 

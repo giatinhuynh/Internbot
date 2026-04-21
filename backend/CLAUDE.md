@@ -83,41 +83,41 @@ backend/src/
 
 ## What each layer uses for each concern
 
-| Concern | Uses |
-|---|---|
-| Domain entities with behaviour (`User`) | **class** — readonly fields, `with...` methods, `isStudent()` type guards |
-| Domain value objects (`StudentProfile`, `AcademicInfo`) | **class** — readonly fields, `equals()`, colocated domain rules (`isComplete`) |
-| Repository contracts | **interface** (port) — in `domain/repositories/` |
-| Repository implementations | **class** — in `infrastructure/firestore/` |
-| UnitOfWork | **interface** (port) in application + **class** impl in infrastructure |
-| Route handlers / controllers | **plain function** inside a Router factory |
-| CQRS command/query handlers | **class** with flat constructor-injected dependencies, single `handle(cmd)` method |
-| DTOs, command/query payloads, results | **interface** or **type** |
-| Auth helpers (token verifier, claims setter) | **plain function** (no port — api is outermost layer) |
+| Concern                                                 | Uses                                                                               |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Domain entities with behaviour (`User`)                 | **class** — readonly fields, `with...` methods, `isStudent()` type guards          |
+| Domain value objects (`StudentProfile`, `AcademicInfo`) | **class** — readonly fields, `equals()`, colocated domain rules (`isComplete`)     |
+| Repository contracts                                    | **interface** (port) — in `domain/repositories/`                                   |
+| Repository implementations                              | **class** — in `infrastructure/firestore/`                                         |
+| UnitOfWork                                              | **interface** (port) in application + **class** impl in infrastructure             |
+| Route handlers / controllers                            | **plain function** inside a Router factory                                         |
+| CQRS command/query handlers                             | **class** with flat constructor-injected dependencies, single `handle(cmd)` method |
+| DTOs, command/query payloads, results                   | **interface** or **type**                                                          |
+| Auth helpers (token verifier, claims setter)            | **plain function** (no port — api is outermost layer)                              |
 
 ---
 
 ## Naming
 
-| Artifact | Style |
-| --- | --- |
-| Files & folders | `kebab-case` (`firestore-user-repository.ts`, `value-objects/`) |
-| Classes, interfaces, type aliases | `PascalCase` (`SyncUserCommandHandler`, `UserRecord`) |
-| Functions, variables, exports | `lowerCamelCase` (`handleSyncUser`, `verifyFirebaseToken`) |
-| URL path segments (multi-word) | `kebab-case` (`/offer-submissions`) |
-| Express route params | `lowerCamelCase` (`:studentId`) |
-| Enum / status values | `snake_case` (`offer_pending_review`) |
+| Artifact                          | Style                                                           |
+| --------------------------------- | --------------------------------------------------------------- |
+| Files & folders                   | `kebab-case` (`firestore-user-repository.ts`, `value-objects/`) |
+| Classes, interfaces, type aliases | `PascalCase` (`SyncUserCommandHandler`, `UserRecord`)           |
+| Functions, variables, exports     | `lowerCamelCase` (`handleSyncUser`, `verifyFirebaseToken`)      |
+| URL path segments (multi-word)    | `kebab-case` (`/offer-submissions`)                             |
+| Express route params              | `lowerCamelCase` (`:studentId`)                                 |
+| Enum / status values              | `snake_case` (`offer_pending_review`)                           |
 
 ---
 
 ## Dependency rule (enforced by `tests/unit/architecture/architecture.test.ts`)
 
-| Layer | May import | Must NOT import |
-| --- | --- | --- |
-| `domain/` | only other `domain/` | zod, firebase-admin, anything outside domain |
-| `application/` | `domain/` | zod, firebase-admin, `infrastructure/`, `api/` |
-| `infrastructure/` | `domain/`, `application/` | `api/` |
-| `api/` | everything below | (none — api is outermost) |
+| Layer             | May import                | Must NOT import                                |
+| ----------------- | ------------------------- | ---------------------------------------------- |
+| `domain/`         | only other `domain/`      | zod, firebase-admin, anything outside domain   |
+| `application/`    | `domain/`                 | zod, firebase-admin, `infrastructure/`, `api/` |
+| `infrastructure/` | `domain/`, `application/` | `api/`                                         |
+| `api/`            | everything below          | (none — api is outermost)                      |
 
 Additional enforced rules:
 
@@ -139,11 +139,14 @@ Handler shape (class):
 ```typescript
 // application/commands/sync-user.ts
 export interface SyncUserCommand {
-  actor: RequestActor          // always first: identity is carried in the payload
+  actor: RequestActor // always first: identity is carried in the payload
   studentNumber?: string
   displayName?: string
 }
-export interface SyncUserResult { id: string; created: boolean }
+export interface SyncUserResult {
+  id: string
+  created: boolean
+}
 
 export class SyncUserCommandHandler {
   constructor(
@@ -153,7 +156,9 @@ export class SyncUserCommandHandler {
 
   async handle(cmd: SyncUserCommand): Promise<SyncUserResult> {
     // authz inline (no shared guards module); domain rule checks here
-    return this.uow.execute(async (ctx) => { /* … */ })
+    return this.uow.execute(async (ctx) => {
+      /* … */
+    })
   }
 }
 ```
@@ -274,26 +279,87 @@ Only `infrastructure/firestore/` imports `firebase-admin` (through the re-export
 
 ---
 
-## Testing
+## Testing — three tiers
 
-**Unit tests** — `tests/unit/` — inject mocks via `createApp({ verifyToken, uow, setPlatformClaims })`:
+Canonical reference: [docs/TESTING.md](../docs/TESTING.md). Short version:
 
-```typescript
-import { createApp } from '../../../src/api/app'
-import { mockVerifyToken, mockPlatformClaimsService, buildMockUow, buildRequestActor } from '../../setup'
+| Tier | Folder | Emulator | Contents |
+| --- | --- | --- | --- |
+| Unit | `backend/tests/unit/domain/**` | No | Pure domain class / VO rule tests. Nothing else lives here. |
+| Integration | `backend/tests/integration/application/**` | **Yes** (`pnpm run emulator`) | CQRS handlers wired to a REAL `FirestoreUnitOfWork`. Verifies orchestration + resulting Firestore state. |
+| Component | `backend/tests/component/routes/**` | **Yes** | Full `createApp()` via `supertest`. One `it(...)` per `Success criteria` / `Bug-finding` bullet in the governing phase. |
+| Architecture | `backend/tests/architecture/**` | No | Dep-rule meta checks (`domain/` no zod, `application/` no firebase-admin, no `console.log`, etc.) |
 
-const { uow, users } = buildMockUow()
-const app = createApp({ verifyToken: mockVerifyToken, uow, platformClaimsService: mockPlatformClaimsService })
+Isolation rules (mandatory):
 
-// Authenticated:
-vi.mocked(mockVerifyToken).mockResolvedValue(buildRequestActor({ platformUser: { id: 'usr_me', role: 'student' } }))
-// Repo stubs:
-users.findById.mockResolvedValueOnce({ user, etag: 'W/"1"' })
+- Every test generates its own random IDs via `crypto.randomUUID()` — no hardcoded `usr_me`, `fb_test`
+- `trackDoc(collection, id)` every doc the test creates; `afterEach(clearDocs)` deletes only those
+- No `beforeAll` for mutable state — only read-only initialization (e.g. `initEmulator()`)
+- Tests run in parallel — any two siblings running at the same time must not collide
+
+Scripts:
+
+```bash
+pnpm --filter backend run test:unit          # fast, no emulator
+pnpm run emulator                            # docker compose up firebase-emulators
+pnpm --filter backend run test:integration   # hits localhost:8080
+pnpm --filter backend run test:component     # hits localhost:8080
+pnpm --filter backend run test:all           # unit + integration + component
 ```
 
-`tests/setup.ts` exports: `mockVerifyToken`, `mockPlatformClaimsService`, `buildMockUow`, `buildRequestActor`, `buildPlatformUser`, `buildMockUserRepository`.
+Unit test pattern — pure domain, no mocks, no emulator:
 
-**Integration tests** — `tests/integration/` — require Docker emulators (`pnpm run emulator`). Use `it.todo('…')` in unit tests for cases that require the real emulator.
+```typescript
+import { describe, it, expect } from 'vitest'
+import { StudentProfile } from '../../../src/domain/value-objects/student-profile'
+
+describe('StudentProfile', () => {
+  it('isComplete() returns false when academicInfo is missing', () => { /* ... */ })
+})
+```
+
+Integration test pattern — real emulator, handler-level:
+
+```typescript
+import { beforeAll, afterEach, describe, it, expect, vi } from 'vitest'
+import { randomUUID } from 'node:crypto'
+import { SyncUserCommandHandler } from '../../../../src/application/commands/sync-user'
+import { FirestoreUnitOfWork } from '../../../../src/infrastructure/firestore/firestore-unit-of-work'
+import { initEmulator, clearDocs, trackDoc } from '../../../setup.emulator'
+
+describe('SyncUserCommandHandler — integration', () => {
+  beforeAll(() => initEmulator())
+  afterEach(async () => await clearDocs())
+
+  it('first call creates a user doc', async () => {
+    const uid = `fb_${randomUUID()}`
+    const handler = new SyncUserCommandHandler(
+      new FirestoreUnitOfWork(),
+      { set: vi.fn().mockResolvedValue(undefined) }
+    )
+    const { id, created } = await handler.handle({ /* ... */ })
+    trackDoc('users', id)
+    expect(created).toBe(true)
+  })
+})
+```
+
+Component test pattern — HTTP + real emulator:
+
+```typescript
+import request from 'supertest'
+import { createApp } from '../../../src/api/app'
+import { initEmulator, clearDocs, trackDoc, buildStubVerifyToken, buildSpyClaims } from '../../setup.emulator'
+
+const app = createApp({
+  verifyToken: buildStubVerifyToken({ firebaseUid, email, platformUser: null }),
+  platformClaimsService: buildSpyClaims(),
+  // uow defaults to firestoreUnitOfWork (real emulator)
+})
+```
+
+`tests/setup.unit.ts` — mocks firebase-admin globally (unit tier only).
+`tests/setup.emulator.ts` — helpers for integration + component tiers: `initEmulator`, `trackDoc`, `clearDocs`, `buildStubVerifyToken`, `buildSpyClaims`.
 
 ---
 
@@ -319,7 +385,13 @@ Tests via `test-writer` agent — one `it(…)` per bullet in the governing phas
 Only import from `infrastructure/config/firebase-admin` — never directly from `firebase-admin`:
 
 ```typescript
-import { adminDb, adminAuth, adminStorage, FieldValue, Timestamp } from '../../infrastructure/config/firebase-admin'
+import {
+  adminDb,
+  adminAuth,
+  adminStorage,
+  FieldValue,
+  Timestamp,
+} from '../../infrastructure/config/firebase-admin'
 ```
 
 The architecture test fails if `api/routes/` imports `firebase-admin` directly.

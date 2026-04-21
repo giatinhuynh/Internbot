@@ -13,13 +13,13 @@ The codebase uses a four-layer Clean Architecture with per-layer data models —
 
 ## Step 0 — Classify the change
 
-| Change type | Backwards-compatible? | Migration path |
-| --- | --- | --- |
-| `add` optional field | Yes | No migration — writes start including it, old reads succeed without it |
-| `add` required field | No | Bump `_schemaVersion` + add `migrate()` callback that supplies a default |
-| `rename` field | No | Dual-write phase → backfill via `migrate()` → drop old after all readers gone |
-| `remove` field | Case-by-case | Bump `_schemaVersion` + `migrate()` strips it. Reads must not rely on it first |
-| `retype` (string→number, widen enum) | No | Bump `_schemaVersion` + `migrate()` converts per document |
+| Change type                          | Backwards-compatible? | Migration path                                                                 |
+| ------------------------------------ | --------------------- | ------------------------------------------------------------------------------ |
+| `add` optional field                 | Yes                   | No migration — writes start including it, old reads succeed without it         |
+| `add` required field                 | No                    | Bump `_schemaVersion` + add `migrate()` callback that supplies a default       |
+| `rename` field                       | No                    | Dual-write phase → backfill via `migrate()` → drop old after all readers gone  |
+| `remove` field                       | Case-by-case          | Bump `_schemaVersion` + `migrate()` strips it. Reads must not rely on it first |
+| `retype` (string→number, widen enum) | No                    | Bump `_schemaVersion` + `migrate()` converts per document                      |
 
 **Rule:** any change that is not backwards-compatible **must** bump `_schemaVersion` and add a `migrate()` callback to the aggregate's `createZodConverter(...)` call. This lets existing documents self-heal on next read without a bulk script.
 
@@ -45,14 +45,18 @@ For aggregate `Foo`, update **all** of these in a single PR:
 
    ```typescript
    // infrastructure/firestore/firestoreFooRepository.ts
-   const fooConverter = createZodConverter(fooStorageSchema, FOO_SCHEMA_VERSION, (raw, fromVersion) => {
-     if (fromVersion < 2) {
-       // v1 → v2: split `name` into `firstName` + `lastName`
-       const [firstName, ...rest] = (raw.name as string).split(' ')
-       return { ...raw, firstName, lastName: rest.join(' ') }
-     }
-     return raw
-   })
+   const fooConverter = createZodConverter(
+     fooStorageSchema,
+     FOO_SCHEMA_VERSION,
+     (raw, fromVersion) => {
+       if (fromVersion < 2) {
+         // v1 → v2: split `name` into `firstName` + `lastName`
+         const [firstName, ...rest] = (raw.name as string).split(" ");
+         return { ...raw, firstName, lastName: rest.join(" ") };
+       }
+       return raw;
+     },
+   );
    ```
 
    The converter re-reads `_schemaVersion` on every fetch; existing docs self-upgrade on next write (or stay v1 on disk and are translated in-memory until rewritten).

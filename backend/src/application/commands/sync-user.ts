@@ -39,10 +39,7 @@ export class SyncUserCommandHandler {
       const existing = await ctx.users.findByFirebaseUid(cmd.actor.firebaseUid)
 
       if (existing) {
-        if (
-          cmd.displayName !== undefined &&
-          cmd.displayName !== existing.user.displayName
-        ) {
+        if (cmd.displayName !== undefined && cmd.displayName !== existing.user.displayName) {
           await ctx.users.update(existing.user.id, { displayName: cmd.displayName })
         }
         return { id: existing.user.id, role: existing.user.role, created: false }

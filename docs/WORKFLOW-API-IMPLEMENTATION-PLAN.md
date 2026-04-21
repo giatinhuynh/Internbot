@@ -5,7 +5,15 @@ Implementation roadmap for [WORKFLOW-API-SPEC.md](./WORKFLOW-API-SPEC.md).
 - **Jira epic:** `IC-56` (Backend Workflow API v1). Each phase gets its own child Story (`IC-57` … created as each phase starts) with frozen Scope / Success criteria / Bug-finding cases copied from this file.
 - **Cadence:** one backend PR per phase, merged to `develop` behind feature branches per [GIT-WORKFLOW.md](./GIT-WORKFLOW.md). **Parallel vertical-slice delivery** — once a backend phase merges, backend Phase N+1 starts immediately while frontend implements the unblocked `US-*` stories against the freshly-merged API. Frontend and backend run concurrently; `develop` accumulates both as they land. Both halves of Phase N must be merged before we consider that phase "demoable."
 - **Out of scope (v1):** AI endpoints (`/ai-reviews`, `/faq`) and email delivery on notifications. Structural hooks remain so both can be added later without migrations.
-- **Global definition of done (every backend phase):** `pnpm run typecheck` + `pnpm run lint` + `pnpm run test` pass; integration tests for Firestore queries pass; no new `eslint-disable` comments; docs updated for any deviation from the spec; PR title carries `[IC-XX]` prefix and commits carry an `IC-XX` trailer.
+- **Global definition of done (every backend phase):**
+  - `pnpm --filter backend run typecheck` + `lint` pass
+  - **Test pyramid** per [docs/TESTING.md](./TESTING.md) — every phase ships all applicable levels:
+    - **Unit tests** for every domain class/rule, every CQRS handler (with mocked UoW), every mapper
+    - **Integration tests** against the Firestore emulator for every new repository method or Firestore query
+    - **Component (API) tests** against Firestore + Firebase Auth emulators — **one `it(...)` per Success-criteria bullet and per Bug-finding bullet**. Component tests are the definitive contract check.
+  - No new `eslint-disable` comments
+  - Docs updated for any deviation from the spec
+  - PR title carries `[IC-XX]` prefix and commits carry an `IC-XX` trailer
 
 ## How to edit this file
 
@@ -32,9 +40,9 @@ This is a sprint-contract file, not a status log. Two rules:
 
 ## Phase 1 — Identity + shared foundations
 
-**Status:** in_progress
+**Status:** in*progress
 **Jira:** [IC-57](https://internbot.atlassian.net/browse/IC-57)
-**Backend PR:** _opening_
+**Backend PR:** \_opening*
 **Frontend follow-up PR:** _pending (can start once backend merges to develop — runs in parallel with Phase 2 backend)_
 **Unblocks frontend stories:** [IC-26](https://internbot.atlassian.net/browse/IC-26) US-003 Firestore schema + Cloud Functions scaffold (primary), [IC-27](https://internbot.atlassian.net/browse/IC-27) US-004 Next.js role-aware routing, [IC-52](https://internbot.atlassian.net/browse/IC-52) US-025 Profile Settings page. `IC-57` has "blocks" links to all three in Jira.
 

@@ -1,4 +1,4 @@
-import type { DomainError, MethodNotAllowedError} from '../domain/errors';
+import type { DomainError, MethodNotAllowedError } from '../domain/errors'
 import { type FieldIssue } from '../domain/errors'
 
 /**
