@@ -5,21 +5,16 @@ import { userResponseSchema } from '../../dto/user'
 import { errorResponseSchema } from '../common'
 
 const userIdPathParamsSchema = z.object({
-  id: z
-    .string()
-    .meta({
-      example: 'usr_aBc123XyZ',
-      description: 'Platform user id. Accepts the alias `me` to target the caller.',
-    }),
+  id: z.string().meta({
+    example: 'usr_aBc123XyZ',
+    description: 'Platform user id. Accepts the alias `me` to target the caller.',
+  }),
 })
 
 const ifMatchHeaderSchema = z.object({
-  'if-match': z
-    .string()
-    .optional()
-    .meta({
-      description: 'Opt-in optimistic concurrency — the current ETag from a prior GET.',
-    }),
+  'if-match': z.string().optional().meta({
+    description: 'Opt-in optimistic concurrency — the current ETag from a prior GET.',
+  }),
 })
 
 export const getUserOperation: ZodOpenApiOperationObject = {

@@ -28,7 +28,7 @@ export const currentWorkflowStepSchema = z
   .meta({
     id: 'CurrentWorkflowStep',
     description:
-      'Coarse routing-level workflow step derived from the student\'s profile and internship state (see WORKFLOW-API-SPEC.md §7.1).',
+      "Coarse routing-level workflow step derived from the student's profile and internship state (see WORKFLOW-API-SPEC.md §7.1).",
   })
 export type CurrentWorkflowStep = z.infer<typeof currentWorkflowStepSchema>
 
@@ -44,14 +44,10 @@ export const academicInfoResponseSchema = z
     gpa: z.number().meta({ example: 3.2, description: 'GPA on the RMIT /4.0 scale' }),
     currentStudyLoad: z.enum(studyLoadValues),
     notes: z.string().optional(),
-    confirmedAt: z
-      .string()
-      .datetime()
-      .nullable()
-      .meta({
-        description:
-          'Set once at first profile-complete transition; not rewritten on subsequent edits.',
-      }),
+    confirmedAt: z.string().datetime().nullable().meta({
+      description:
+        'Set once at first profile-complete transition; not rewritten on subsequent edits.',
+    }),
   })
   .meta({
     id: 'AcademicInfoResponse',

@@ -15,16 +15,11 @@ import {
 
 export const authSyncRequestSchema = z
   .object({
-    studentNumber: z
-      .string()
-      .trim()
-      .min(1)
-      .optional()
-      .meta({
-        example: 's1234567',
-        description:
-          'Required on the first call (creates the student profile). Immutable after first-set; ignored on subsequent calls.',
-      }),
+    studentNumber: z.string().trim().min(1).optional().meta({
+      example: 's1234567',
+      description:
+        'Required on the first call (creates the student profile). Immutable after first-set; ignored on subsequent calls.',
+    }),
     displayName: z.string().trim().min(1).optional().meta({ example: 'Alex Chen' }),
   })
   .strict()
@@ -53,14 +48,10 @@ const academicInfoRequestSchema = z
 
 export const studentProfilePatchSchema = z
   .object({
-    studentNumber: z
-      .string()
-      .min(1)
-      .optional()
-      .meta({
-        description:
-          'Same value as first-sync is a no-op; a different value returns 400 `immutable_field`.',
-      }),
+    studentNumber: z.string().min(1).optional().meta({
+      description:
+        'Same value as first-sync is a no-op; a different value returns 400 `immutable_field`.',
+    }),
     programCode: z.string().min(1).optional().meta({ example: 'BP096' }),
     phone: z.string().min(1).nullable().optional(),
     academicInfo: academicInfoRequestSchema.optional(),

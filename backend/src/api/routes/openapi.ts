@@ -19,9 +19,10 @@ function currentOrigin(req: Request): string {
   // `x-forwarded-*` is trustworthy behind Cloud Functions / Cloud Run load
   // balancers; Express honours trust-proxy when set, but we don't set it
   // here — use the forwarded headers directly when present.
-  const proto = (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim()
-    ?? req.protocol
-  const host = (req.headers['x-forwarded-host'] as string | undefined) ?? req.get('host') ?? 'localhost'
+  const proto =
+    (req.headers['x-forwarded-proto'] as string | undefined)?.split(',')[0]?.trim() ?? req.protocol
+  const host =
+    (req.headers['x-forwarded-host'] as string | undefined) ?? req.get('host') ?? 'localhost'
   return `${proto}://${host}`
 }
 
@@ -36,16 +37,12 @@ export function createOpenapiRouter(): ExpressRouter {
     res.json(doc)
   })
 
-  router.use(
-    '/docs',
-    swaggerUi.serve,
-    (req: Request, res: Response, next: NextFunction) => {
-      const doc = buildOpenapiDocument([
-        { url: currentOrigin(req), description: 'Current environment' },
-      ])
-      swaggerUi.setup(doc, { customSiteTitle: 'Internbot API — Docs' })(req, res, next)
-    }
-  )
+  router.use('/docs', swaggerUi.serve, (req: Request, res: Response, next: NextFunction) => {
+    const doc = buildOpenapiDocument([
+      { url: currentOrigin(req), description: 'Current environment' },
+    ])
+    swaggerUi.setup(doc, { customSiteTitle: 'Internbot API — Docs' })(req, res, next)
+  })
 
   return router
 }

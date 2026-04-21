@@ -35,6 +35,12 @@ jobs:
       - name: Typecheck
         run: pnpm run typecheck
 
+      - name: OpenAPI spec-freeze check
+        # Regenerates backend/openapi.json from the current Zod schemas and
+        # fails if it differs from the committed snapshot. Forces every
+        # contract change to be a deliberate, reviewable diff.
+        run: pnpm --filter backend run openapi:check
+
   build-backend:
     name: Build Backend
     runs-on: ubuntu-latest

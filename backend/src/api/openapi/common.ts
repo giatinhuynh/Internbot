@@ -31,14 +31,10 @@ export const errorBodySchema = z
         'internal_error',
       ])
       .meta({ description: 'Coarse machine-readable code aligned to HTTP status class.' }),
-    reason: z
-      .string()
-      .optional()
-      .meta({
-        description:
-          'Fine-grained sub-code for client UX branching (see WORKFLOW-API-SPEC.md §7.0).',
-        example: 'student_not_owner',
-      }),
+    reason: z.string().optional().meta({
+      description: 'Fine-grained sub-code for client UX branching (see WORKFLOW-API-SPEC.md §7.0).',
+      example: 'student_not_owner',
+    }),
     message: z.string(),
     fields: z.array(errorFieldSchema).optional(),
   })

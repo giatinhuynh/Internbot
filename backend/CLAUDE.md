@@ -66,11 +66,16 @@ backend/src/
     │   ├── index.ts                                createApiRouter(deps)
     │   ├── health.ts                               Public (no auth)
     │   ├── auth.ts                                 createAuthRouter(deps) — POST /auth/sync
-    │   └── users.ts                                createUsersRouter(deps) — GET/PATCH /users/:id
+    │   ├── users.ts                                createUsersRouter(deps) — GET/PATCH /users/:id
+    │   └── openapi.ts                              GET /api/openapi.json + Swagger UI at /api/docs (public)
     ├── schemas/
-    │   └── user.ts                                 Zod REQUEST body DTOs
+    │   └── user.ts                                 Zod REQUEST body DTOs (+ `.meta({ id })` for OpenAPI)
     ├── dto/
-    │   └── user.ts                                 Response DTOs (ISO timestamps)
+    │   └── user.ts                                 Response DTOs as Zod schemas (+ `.meta({ id })`); TS types via `z.infer<>`
+    ├── openapi/
+    │   ├── common.ts                               Shared schemas — `ErrorResponse` envelope
+    │   ├── operations/{health,auth,users}.ts       `ZodOpenApiOperationObject` per route
+    │   └── spec.ts                                 `buildOpenapiDocument(servers)` assembles OpenAPI 3.1
     ├── mappers/
     │   └── user.ts                                 api DTO → command; application result → api DTO
     └── utils/

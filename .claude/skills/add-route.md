@@ -212,6 +212,15 @@ For a standard route `METHOD /api/v1/<resource>[/:id[/<action>]]`, the CQRS casc
    router.use("/foos", createFooRouter(deps));
    ```
 
+## Step 2b — Register the route in the OpenAPI spec
+
+Every new route MUST be registered in `api/openapi/` so it appears in the generated spec and CI's spec-freeze check stays meaningful. Two steps:
+
+1. **Add `.meta({ id, description, example })` to Zod schemas** in `api/schemas/` and `api/dto/` — zod-openapi auto-lifts `.meta`-tagged schemas into `components/schemas`
+2. **Create an operation file** at `backend/src/api/openapi/operations/<resource>.ts` exporting a `ZodOpenApiOperationObject` per verb, then register it in `backend/src/api/openapi/spec.ts` under `paths`
+
+After adding, run `pnpm --filter backend run openapi:generate` to refresh `backend/openapi.json`. Commit the diff — CI will reject any PR whose committed snapshot doesn't match the live spec (see `openapi:check`).
+
 ## Step 3 — Tests
 
 Use the `test-writer` subagent. Every new route ships tests at all three applicable tiers per the pyramid in [docs/TESTING.md](../../docs/TESTING.md):
