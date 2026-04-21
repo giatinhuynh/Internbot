@@ -28,7 +28,12 @@ async function main(): Promise<void> {
   const output = resolve(__dirname, '..', 'openapi.json')
   const doc = buildOpenapiDocument()
   const raw = JSON.stringify(doc, null, 2)
-  const formatted = await prettier.format(raw, { parser: 'json', filepath: output })
+  // Resolve project prettier config (.prettierrc in backend/) so the
+  // generator matches the pre-commit hook exactly — same printWidth,
+  // same quote style, etc. Without this, prettier.format() would use
+  // defaults (printWidth: 80) and produce drift vs the committed file.
+  const config = (await prettier.resolveConfig(output)) ?? {}
+  const formatted = await prettier.format(raw, { ...config, parser: 'json', filepath: output })
   writeFileSync(output, formatted, 'utf8')
   // eslint-disable-next-line no-console
   console.log(`openapi → ${output}`)
