@@ -6,12 +6,12 @@ import type { UserStorage } from '../schemas/user'
 import { Timestamp as FsTimestamp } from '../../config/firebase-admin'
 
 /**
- * Mappers between Firestore storage shape (Timestamp-based) and the domain
- * (class-based, Date timestamps).
+ * Mappers between Firestore storage shape (Timestamp-based) and the
+ * domain aggregate (class-based, Date timestamps).
  *
- * Firestore types stay confined to `infrastructure/firestore/`. Domain classes
- * are constructed here from storage data so the rest of the code only deals
- * with the pure-TS domain model.
+ * Firestore types stay confined to `infrastructure/firestore/`. Domain
+ * aggregates are constructed via their `rehydrate` factories here — no
+ * validation runs on the storage path (trust our own data).
  */
 
 function tsToDate(ts: Timestamp | undefined): Date | undefined {
@@ -21,58 +21,62 @@ function tsToDate(ts: Timestamp | undefined): Date | undefined {
 function mapAcademicInfo(
   a: NonNullable<NonNullable<UserStorage['studentProfile']>['academicInfo']>
 ): AcademicInfo {
-  return new AcademicInfo(
-    a.programName,
-    a.programLevel,
-    a.unitsAttempted,
-    a.creditUnitsEarned,
-    a.gpa,
-    a.currentStudyLoad,
-    a.programStatus,
-    a.majors,
-    a.minors,
-    a.notes,
-    tsToDate(a.confirmedAt)
-  )
+  return AcademicInfo.rehydrate({
+    programName: a.programName,
+    programLevel: a.programLevel,
+    unitsAttempted: a.unitsAttempted,
+    creditUnitsEarned: a.creditUnitsEarned,
+    gpa: a.gpa,
+    currentStudyLoad: a.currentStudyLoad,
+    programStatus: a.programStatus,
+    majors: a.majors,
+    minors: a.minors,
+    notes: a.notes,
+    confirmedAt: tsToDate(a.confirmedAt),
+  })
 }
 
 function mapStudentProfile(p: NonNullable<UserStorage['studentProfile']>): StudentProfile {
-  return new StudentProfile(
-    p.studentNumber,
-    p.profileStatus,
-    p.programCode,
-    p.phone,
-    p.academicInfo ? mapAcademicInfo(p.academicInfo) : undefined,
-    p.semesterId,
-    tsToDate(p.semesterSelectedAt)
-  )
-}
-
-/** Firestore storage shape + document id → domain `User` entity. */
-export function mapStorageToUser(id: string, storage: UserStorage): User {
-  return new User(
-    id,
-    storage.firebaseUid,
-    storage.email,
-    storage.role,
-    storage.status,
-    storage.onboardingStage,
-    storage.createdAt.toDate(),
-    storage.updatedAt.toDate(),
-    storage.displayName,
-    storage.studentProfile ? mapStudentProfile(storage.studentProfile) : undefined
-  )
+  return StudentProfile.rehydrate({
+    studentNumber: p.studentNumber,
+    profileStatus: p.profileStatus,
+    programCode: p.programCode,
+    phone: p.phone,
+    academicInfo: p.academicInfo ? mapAcademicInfo(p.academicInfo) : undefined,
+    semesterId: p.semesterId,
+    semesterSelectedAt: tsToDate(p.semesterSelectedAt),
+  })
 }
 
 /**
- * Build a write-payload for Firestore from an `AcademicInfo` value object.
+ * Firestore storage shape → domain `User` aggregate.
  *
- * `confirmedAt`: on the FIRST transition to `profileStatus: complete`, the
- * repository's `markAcademicInfoConfirmed` method writes
- * `FieldValue.serverTimestamp()` to this nested field. On every subsequent
- * write we preserve the already-set `Date` by translating it back to a
- * Firestore `Timestamp` here — otherwise rewriting `academicInfo` would
- * erase `confirmedAt` from the document.
+ * `version` is the domain-level concurrency token derived from the
+ * Firestore `DocumentSnapshot.updateTime.toMillis()` so every successful
+ * write produces a strictly greater version. The API layer formats this
+ * as the HTTP ETag; the domain itself stays HTTP-free.
+ */
+export function mapStorageToUser(id: string, version: number, storage: UserStorage): User {
+  return User.rehydrate({
+    id,
+    version,
+    firebaseUid: storage.firebaseUid,
+    email: storage.email,
+    role: storage.role,
+    status: storage.status,
+    onboardingStage: storage.onboardingStage,
+    createdAt: storage.createdAt.toDate(),
+    updatedAt: storage.updatedAt.toDate(),
+    displayName: storage.displayName,
+    studentProfile: storage.studentProfile ? mapStudentProfile(storage.studentProfile) : undefined,
+  })
+}
+
+/**
+ * Build a write-payload for Firestore from an `AcademicInfo` domain VO.
+ * Domain `Date` → Firestore `Timestamp`. `confirmedAt` is written as a
+ * regular Timestamp once stamped by the aggregate — no FieldValue
+ * sentinel is used (we moved to single-write optimistic concurrency).
  */
 export function academicInfoToStorage(a: AcademicInfo): Record<string, unknown> {
   const out: Record<string, unknown> = {
@@ -105,5 +109,4 @@ export function studentProfileToStorage(p: StudentProfile): Record<string, unkno
   return out
 }
 
-/** Storage-schema version exposed for converter construction. */
 export { USER_SCHEMA_VERSION }

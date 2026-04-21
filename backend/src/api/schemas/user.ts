@@ -54,7 +54,10 @@ export const studentProfilePatchSchema = z
     }),
     programCode: z.string().min(1).optional().meta({ example: 'BP096' }),
     phone: z.string().min(1).nullable().optional(),
-    academicInfo: academicInfoRequestSchema.optional(),
+    academicInfo: academicInfoRequestSchema.nullable().optional().meta({
+      description:
+        'Replace the academic info block, or `null` to clear it (returns the profile to incomplete).',
+    }),
   })
   .strict()
   .meta({ id: 'StudentProfilePatch' })

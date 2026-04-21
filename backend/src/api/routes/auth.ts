@@ -3,7 +3,7 @@ import type { Request, Response, NextFunction } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth'
 import { ApiError } from '../errors'
 import { authSyncRequestSchema } from '../schemas/user'
-import { toSyncUserCommand, toUserResponse } from '../mappers/user'
+import { toSyncUserCommand, toUserResponse, etagFrom } from '../mappers/user'
 import { SyncUserCommandHandler } from '../../application/commands/sync-user'
 import { GetUserQueryHandler } from '../../application/queries/get-user'
 import type { UnitOfWork } from '../../application/ports/unit-of-work'
@@ -43,9 +43,9 @@ export function createAuthRouter(deps: AuthRouterDeps): ExpressRouter {
         ...actor,
         platformUser: { id, role: 'student' as const },
       }
-      const result = await getUser.handle({ actor: syncedActor, targetId: id })
+      const result = await getUser.handle({ actor: syncedActor, userId: id })
 
-      res.setHeader('ETag', result.record.etag)
+      res.setHeader('ETag', etagFrom(result))
       res.setHeader('Cache-Control', 'private, no-cache')
       if (created) {
         res.setHeader('Location', `/api/v1/users/${id}`)

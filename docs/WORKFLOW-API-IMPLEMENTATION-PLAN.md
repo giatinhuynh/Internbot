@@ -52,6 +52,7 @@ This is a sprint-contract file, not a status log. Two rules:
 - Auth model: Firebase custom claims carry `{ platformUserId, role }`. `POST /auth/sync` sets them via the `PlatformClaimsService` port. Subsequent requests read identity directly from the token — no per-request Firestore lookup.
 - Authz lives inline inside each CQRS handler. Route handlers do authentication (via middleware) + body validation + dispatch + serialization — never authz.
 - Naming convention settled: kebab-case files/folders, PascalCase classes/interfaces, camelCase identifiers.
+- Later within phase 1: aggregate pattern tightened to Vernon-style — private `#props` + getters + private ctor + `create`/`rehydrate` factories; `User` is **mutable** (`change*`/`set*`/`clear*` void methods); VOs stay immutable with `with*`. Repository port shrinks to `findById` / `findByFirebaseUid` / `create(user)` / `save(user)` — optimistic concurrency enforced inside `save()` via `updateTime.toMillis()`, no client-side version increment. Command shape: `actor`/`userId`/`patch`/`metadata?: CommandMetadata` — business intent on the command, transport metadata (expectedVersion, future correlationId/idempotencyKey) nested under `metadata`. `backend/CLAUDE.md` slimmed to rules + pointers; canonical reference is `docs/BACKEND.md`.
 
 ### Scope
 

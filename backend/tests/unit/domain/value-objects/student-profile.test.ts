@@ -3,19 +3,19 @@ import { StudentProfile } from '../../../../src/domain/value-objects/student-pro
 import { AcademicInfo } from '../../../../src/domain/value-objects/academic-info'
 
 function buildCompleteAcademic(): AcademicInfo {
-  return new AcademicInfo(
-    'Bachelor of Software Engineering',
-    'undergraduate',
-    192,
-    168,
-    3.2,
-    'full_time',
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined
-  )
+  return AcademicInfo.rehydrate({
+    programName: 'Bachelor of Software Engineering',
+    programLevel: 'undergraduate',
+    unitsAttempted: 192,
+    creditUnitsEarned: 168,
+    gpa: 3.2,
+    currentStudyLoad: 'full_time',
+    programStatus: undefined,
+    majors: undefined,
+    minors: undefined,
+    notes: undefined,
+    confirmedAt: undefined,
+  })
 }
 
 function buildProfile(
@@ -29,15 +29,16 @@ function buildProfile(
     semesterSelectedAt: Date | undefined
   }> = {}
 ): StudentProfile {
-  return new StudentProfile(
-    overrides.studentNumber ?? 's1234567',
-    overrides.profileStatus ?? 'incomplete',
-    'programCode' in overrides ? overrides.programCode : 'BP096',
-    'phone' in overrides ? overrides.phone : undefined,
-    'academicInfo' in overrides ? overrides.academicInfo : buildCompleteAcademic(),
-    'semesterId' in overrides ? overrides.semesterId : undefined,
-    'semesterSelectedAt' in overrides ? overrides.semesterSelectedAt : undefined
-  )
+  return StudentProfile.rehydrate({
+    studentNumber: overrides.studentNumber ?? 's1234567',
+    profileStatus: overrides.profileStatus ?? 'incomplete',
+    programCode: 'programCode' in overrides ? overrides.programCode : 'BP096',
+    phone: 'phone' in overrides ? overrides.phone : undefined,
+    academicInfo: 'academicInfo' in overrides ? overrides.academicInfo : buildCompleteAcademic(),
+    semesterId: 'semesterId' in overrides ? overrides.semesterId : undefined,
+    semesterSelectedAt:
+      'semesterSelectedAt' in overrides ? overrides.semesterSelectedAt : undefined,
+  })
 }
 
 describe('StudentProfile', () => {
@@ -55,19 +56,19 @@ describe('StudentProfile', () => {
     })
 
     it('returns false when academicInfo is present but incomplete', () => {
-      const bad = new AcademicInfo(
-        '',
-        'undergraduate',
-        0,
-        0,
-        0,
-        'full_time',
-        undefined,
-        undefined,
-        undefined,
-        undefined,
-        undefined
-      )
+      const bad = AcademicInfo.rehydrate({
+        programName: '',
+        programLevel: 'undergraduate',
+        unitsAttempted: 0,
+        creditUnitsEarned: 0,
+        gpa: 0,
+        currentStudyLoad: 'full_time',
+        programStatus: undefined,
+        majors: undefined,
+        minors: undefined,
+        notes: undefined,
+        confirmedAt: undefined,
+      })
       expect(buildProfile({ academicInfo: bad }).isComplete()).toBe(false)
     })
   })
@@ -113,6 +114,34 @@ describe('StudentProfile', () => {
     it('overrides profileStatus on a new instance', () => {
       const base = buildProfile({ profileStatus: 'incomplete' })
       expect(base.withProfileStatus('complete').profileStatus).toBe('complete')
+    })
+  })
+
+  describe('markComplete()', () => {
+    const now = new Date('2026-04-22T10:00:00Z')
+
+    it('stamps confirmedAt and sets profileStatus=complete on first completion', () => {
+      const base = buildProfile({ profileStatus: 'incomplete' })
+      const next = base.markComplete(now)
+      expect(next.profileStatus).toBe('complete')
+      expect(next.academicInfo?.confirmedAt?.getTime()).toBe(now.getTime())
+    })
+
+    it('is idempotent — keeps the original confirmedAt on re-entry', () => {
+      const original = new Date('2026-04-01T00:00:00Z')
+      const base = buildProfile({
+        profileStatus: 'complete',
+        academicInfo: buildCompleteAcademic().withConfirmedAt(original),
+      })
+      const next = base.markComplete(now)
+      expect(next.academicInfo?.confirmedAt?.getTime()).toBe(original.getTime())
+    })
+
+    it('throws when the profile does not satisfy isComplete()', () => {
+      const base = buildProfile({ programCode: undefined })
+      expect(() => base.markComplete(now)).toThrow(
+        'Cannot markComplete: profile does not satisfy isComplete()'
+      )
     })
   })
 

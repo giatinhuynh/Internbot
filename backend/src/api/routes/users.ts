@@ -3,7 +3,7 @@ import type { Request, Response, NextFunction } from 'express'
 import type { AuthenticatedRequest } from '../middleware/auth'
 import { ApiError } from '../errors'
 import { patchUserRequestSchema, FORBIDDEN_TOP_LEVEL_FIELDS } from '../schemas/user'
-import { toUpdateUserProfileCommand, toUserResponse } from '../mappers/user'
+import { toUpdateUserProfileCommand, toUserResponse, etagFrom } from '../mappers/user'
 import { resolveUserId } from '../utils/resolve-user-id'
 import { GetUserQueryHandler } from '../../application/queries/get-user'
 import { UpdateUserProfileCommandHandler } from '../../application/commands/update-user-profile'
@@ -23,9 +23,9 @@ export function createUsersRouter(deps: UsersRouterDeps): ExpressRouter {
       const { actor } = req as AuthenticatedRequest
       const rawId = req.params['id']
       const idString = Array.isArray(rawId) ? rawId[0]! : rawId!
-      const targetId = resolveUserId(idString, actor)
-      const result = await getUser.handle({ actor, targetId })
-      res.setHeader('ETag', result.record.etag)
+      const userId = resolveUserId(idString, actor)
+      const result = await getUser.handle({ actor, userId })
+      res.setHeader('ETag', etagFrom(result))
       res.setHeader('Cache-Control', 'private, no-cache')
       res.status(200).json(toUserResponse(result))
     } catch (err) {
@@ -79,13 +79,13 @@ export function createUsersRouter(deps: UsersRouterDeps): ExpressRouter {
 
       const rawId = req.params['id']
       const idString = Array.isArray(rawId) ? rawId[0]! : rawId!
-      const targetId = resolveUserId(idString, actor)
+      const userId = resolveUserId(idString, actor)
       const ifMatch = req.header('If-Match')
-      const cmd = toUpdateUserProfileCommand(actor, targetId, ifMatch, parsed.data)
+      const cmd = toUpdateUserProfileCommand(actor, userId, ifMatch, parsed.data)
       const { id } = await updateUserProfile.handle(cmd)
 
-      const result = await getUser.handle({ actor, targetId: id })
-      res.setHeader('ETag', result.record.etag)
+      const result = await getUser.handle({ actor, userId: id })
+      res.setHeader('ETag', etagFrom(result))
       res.setHeader('Cache-Control', 'private, no-cache')
       res.status(200).json(toUserResponse(result))
     } catch (err) {

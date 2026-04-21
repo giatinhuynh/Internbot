@@ -1,13 +1,12 @@
 import type { RequestActor } from '../actor'
 import type { UnitOfWork } from '../ports/unit-of-work'
+import type { CommandMetadata } from '../command-metadata'
 import {
   NotFoundError,
   ForbiddenError,
   MethodNotAllowedError,
-  ValidationError,
   PreconditionFailedError,
 } from '../../domain/errors'
-import type { StudentProfile } from '../../domain/value-objects/student-profile'
 import { AcademicInfo } from '../../domain/value-objects/academic-info'
 
 /**
@@ -17,11 +16,13 @@ import { AcademicInfo } from '../../domain/value-objects/academic-info'
  *   - Student-only. Coordinators → 405 with `Allow: GET`
  *   - studentNumber is immutable after first sync (same value = no-op; different = 400)
  *   - profileStatus is derived server-side (never trusted from client)
- *   - `academicInfo.confirmedAt` is set exactly once on the first write that
- *     transitions profileStatus from incomplete to complete
+ *   - `academicInfo.confirmedAt` is set exactly once on the first write
+ *     that transitions profileStatus from incomplete to complete
  *
- * Authz is inline — each handler owns its rules. Strict CQRS: returns `{ id }`
- * only; the route runs a follow-up `GetUserQueryHandler` for the response body.
+ * Authz is inline — each handler owns its rules. Domain logic is delegated
+ * to the `User` aggregate's mutation methods; the handler only translates
+ * patch keys to method calls and saves. Strict CQRS: returns `{ id }` only;
+ * the route runs a follow-up `GetUserQueryHandler` for the response body.
  */
 export interface AcademicInfoPatch {
   programName: string
@@ -38,14 +39,14 @@ export interface AcademicInfoPatch {
 
 export interface UpdateUserProfileCommand {
   actor: RequestActor
-  targetId: string
-  expectedETag: string | undefined
+  userId: string
   patch: {
     studentNumber?: string
     programCode?: string
     phone?: string | null
-    academicInfo?: AcademicInfoPatch
+    academicInfo?: AcademicInfoPatch | null
   }
+  metadata?: CommandMetadata
 }
 
 export interface UpdateUserProfileResult {
@@ -56,6 +57,10 @@ export class UpdateUserProfileCommandHandler {
   constructor(private readonly uow: UnitOfWork) {}
 
   async handle(cmd: UpdateUserProfileCommand): Promise<UpdateUserProfileResult> {
+    // Authz (transport-concern, stays in handler):
+    //   - caller must be synced (has platformUser)
+    //   - coordinators have no writable fields here → 405
+    //   - students may only edit their own record
     const platformUser = cmd.actor.platformUser
     if (!platformUser) {
       throw new ForbiddenError(
@@ -70,85 +75,67 @@ export class UpdateUserProfileCommandHandler {
         'role_restricted_action'
       )
     }
-    if (platformUser.id !== cmd.targetId) {
+    if (platformUser.id !== cmd.userId) {
       throw new ForbiddenError('Students may only update their own record', 'student_not_owner')
     }
 
-    return this.uow.execute(async (ctx) => {
-      const existing = await ctx.users.findById(cmd.targetId)
-      if (!existing) throw new NotFoundError('User', cmd.targetId)
-      if (!existing.user.isStudent()) {
-        throw new ForbiddenError('Cannot edit a non-student user record')
+    return this.uow.execute(async (uow) => {
+      const user = await uow.users.findById(cmd.userId)
+      if (!user) throw new NotFoundError('User', cmd.userId)
+
+      // Optimistic concurrency: the client's If-Match token (parsed into
+      // `metadata.expectedVersion` at the api boundary) is checked against
+      // the loaded aggregate's version. The repository's `save()` will
+      // double-check atomically at write time, but we throw early here to
+      // produce a clean 412 without mutating the aggregate on stale input.
+      const expected = cmd.metadata?.expectedVersion
+      if (expected !== undefined && expected !== user.version) {
+        throw new PreconditionFailedError('Resource version does not match')
       }
 
-      if (
-        cmd.expectedETag !== undefined &&
-        cmd.expectedETag !== '' &&
-        cmd.expectedETag !== existing.etag
-      ) {
-        throw new PreconditionFailedError('ETag does not match current resource version')
+      // Domain mutations — delegated to the aggregate. Each method
+      // enforces its own invariants (e.g. student-only, studentNumber
+      // immutability) and reconciles derived state (profileStatus,
+      // onboardingStage, confirmedAt stamping).
+      if (cmd.patch.studentNumber !== undefined) {
+        user.ensureStudentNumberMatches(cmd.patch.studentNumber)
       }
-
-      const existingProfile = existing.user.studentProfile
-      if (
-        cmd.patch.studentNumber !== undefined &&
-        cmd.patch.studentNumber !== existingProfile.studentNumber
-      ) {
-        throw new ValidationError(
-          'studentNumber is immutable after first sync',
-          'immutable_field',
-          [
-            {
-              field: 'studentProfile.studentNumber',
-              code: 'immutable',
-              message: 'studentNumber is set once at first POST /auth/sync and cannot be changed',
-            },
-          ]
-        )
-      }
-
-      let merged: StudentProfile = existingProfile
       if (cmd.patch.programCode !== undefined) {
-        merged = merged.withProgramCode(cmd.patch.programCode)
+        user.changeProgramCode(cmd.patch.programCode)
       }
       if (cmd.patch.phone !== undefined) {
-        merged = merged.withPhone(cmd.patch.phone === null ? undefined : cmd.patch.phone)
+        if (cmd.patch.phone === null) user.clearPhone()
+        else user.changePhone(cmd.patch.phone)
       }
       if (cmd.patch.academicInfo !== undefined) {
-        const preservedConfirmedAt = existingProfile.academicInfo?.confirmedAt
-        const nextAcademic = new AcademicInfo(
-          cmd.patch.academicInfo.programName,
-          cmd.patch.academicInfo.programLevel,
-          cmd.patch.academicInfo.unitsAttempted,
-          cmd.patch.academicInfo.creditUnitsEarned,
-          cmd.patch.academicInfo.gpa,
-          cmd.patch.academicInfo.currentStudyLoad,
-          cmd.patch.academicInfo.programStatus,
-          cmd.patch.academicInfo.majors,
-          cmd.patch.academicInfo.minors,
-          cmd.patch.academicInfo.notes,
-          preservedConfirmedAt
-        )
-        merged = merged.withAcademicInfo(nextAcademic)
+        if (cmd.patch.academicInfo === null) {
+          user.clearAcademicInfo()
+        } else {
+          // `confirmedAt` is owned by the aggregate (stamped on the first
+          // transition to `profileStatus: complete`). The patch never
+          // supplies it — pass `undefined` and let `setAcademicInfo`
+          // preserve any existing stamp across rewrites.
+          const a = cmd.patch.academicInfo
+          user.setAcademicInfo(
+            AcademicInfo.create({
+              programName: a.programName,
+              programLevel: a.programLevel,
+              unitsAttempted: a.unitsAttempted,
+              creditUnitsEarned: a.creditUnitsEarned,
+              gpa: a.gpa,
+              currentStudyLoad: a.currentStudyLoad,
+              programStatus: a.programStatus,
+              majors: a.majors,
+              minors: a.minors,
+              notes: a.notes,
+              confirmedAt: undefined,
+            })
+          )
+        }
       }
 
-      const nextStatus = merged.deriveStatus()
-      merged = merged.withProfileStatus(nextStatus)
-
-      const wasComplete = existingProfile.profileStatus === 'complete'
-      const isFirstComplete =
-        !wasComplete && nextStatus === 'complete' && merged.academicInfo !== undefined
-
-      await ctx.users.update(cmd.targetId, {
-        studentProfile: merged,
-        onboardingStage: nextStatus === 'complete' ? 'profile_complete' : 'profile_pending',
-      })
-
-      if (isFirstComplete) {
-        await ctx.users.markAcademicInfoConfirmed(cmd.targetId)
-      }
-
-      return { id: cmd.targetId }
+      await uow.users.save(user)
+      return { id: cmd.userId }
     })
   }
 }

@@ -1,39 +1,114 @@
 import type { ProfileStatus } from './user-enums'
 import type { AcademicInfo } from './academic-info'
+import { ValidationError } from '../errors'
 
 /**
- * StudentProfile — value object embedded in the User entity for students.
+ * StudentProfileProps — single-object constructor bag.
+ */
+export interface StudentProfileProps {
+  readonly studentNumber: string
+  readonly profileStatus: ProfileStatus
+  readonly programCode: string | undefined
+  readonly phone: string | undefined
+  readonly academicInfo: AcademicInfo | undefined
+  readonly semesterId: string | undefined
+  readonly semesterSelectedAt: Date | undefined
+}
+
+/**
+ * StudentProfile — value object embedded in the User aggregate for students.
  *
- * Immutable. Mutations produce new instances via the `with...` helpers.
- * Domain rules (`isComplete`, `deriveStatus`) live as methods on the VO so
- * the rule and the data are colocated — no separate domain service.
+ * Immutable (value object): `with*` mutators return new instances; no
+ * void-returning setters. State transitions (`markComplete`, `settleStatus`)
+ * also return new instances. The owning `User` aggregate swaps its embedded
+ * profile whenever a mutation occurs.
+ *
+ * Private `#props` field with getters (ECMAScript `#` for runtime privacy).
+ * Two factories: `create` (validates, user input) / `rehydrate` (trusts
+ * storage, no validation).
  *
  * Per WORKFLOW-API-SPEC.md §8.2A:
  *   - studentNumber is immutable after first POST /auth/sync
  *   - semesterSelectedAt is set on first successful semester selection only
- *   - profileStatus is derived server-side and is not writable by clients
+ *   - profileStatus is derived server-side and not writable by clients
+ *   - academicInfo.confirmedAt is stamped on the first incomplete→complete
+ *     transition and preserved on subsequent edits
  */
 export class StudentProfile {
-  constructor(
-    public readonly studentNumber: string,
-    public readonly profileStatus: ProfileStatus,
-    public readonly programCode: string | undefined,
-    public readonly phone: string | undefined,
-    public readonly academicInfo: AcademicInfo | undefined,
-    public readonly semesterId: string | undefined,
-    public readonly semesterSelectedAt: Date | undefined
-  ) {}
+  #props: Readonly<StudentProfileProps>
+
+  private constructor(props: StudentProfileProps) {
+    this.#props = props
+  }
+
+  /** User input path — validates required invariants. */
+  static create(props: StudentProfileProps): StudentProfile {
+    if (props.studentNumber.trim().length === 0) {
+      throw new ValidationError('studentNumber is required', 'invalid_student_profile', [
+        {
+          field: 'studentProfile.studentNumber',
+          code: 'required',
+          message: 'studentNumber cannot be empty',
+        },
+      ])
+    }
+    return new StudentProfile(props)
+  }
+
+  /** Storage path — no validation, trust our own persisted data. */
+  static rehydrate(props: StudentProfileProps): StudentProfile {
+    return new StudentProfile(props)
+  }
+
+  get studentNumber(): string {
+    return this.#props.studentNumber
+  }
+  get profileStatus(): ProfileStatus {
+    return this.#props.profileStatus
+  }
+  get programCode(): string | undefined {
+    return this.#props.programCode
+  }
+  get phone(): string | undefined {
+    return this.#props.phone
+  }
+  get academicInfo(): AcademicInfo | undefined {
+    return this.#props.academicInfo
+  }
+  get semesterId(): string | undefined {
+    return this.#props.semesterId
+  }
+  get semesterSelectedAt(): Date | undefined {
+    return this.#props.semesterSelectedAt
+  }
 
   /**
-   * Domain rule: a profile is complete when all required identity and
-   * academic sub-fields are present. Precondition for semester selection
-   * (see §7.6). Used by the command handler to derive `profileStatus`.
+   * Domain invariant: studentNumber is set once at first POST /auth/sync
+   * and cannot change afterwards. Same-value is a no-op; different value
+   * throws `ValidationError` with `reason: 'immutable_field'`. `undefined`
+   * (absent from patch) is also a no-op.
+   */
+  ensureStudentNumberImmutable(candidate: string | undefined): void {
+    if (candidate === undefined || candidate === this.#props.studentNumber) return
+    throw new ValidationError('studentNumber is immutable after first sync', 'immutable_field', [
+      {
+        field: 'studentProfile.studentNumber',
+        code: 'immutable',
+        message: 'studentNumber is set once at first POST /auth/sync and cannot be changed',
+      },
+    ])
+  }
+
+  /**
+   * Domain rule: a profile is complete when identity and academic
+   * sub-fields are all present. Precondition for semester selection
+   * (§7.6).
    */
   isComplete(): boolean {
-    if (!this.studentNumber) return false
-    if (!this.programCode) return false
-    if (!this.academicInfo) return false
-    return this.academicInfo.hasAllRequiredFields()
+    if (!this.#props.studentNumber) return false
+    if (!this.#props.programCode) return false
+    if (!this.#props.academicInfo) return false
+    return this.#props.academicInfo.hasAllRequiredFields()
   }
 
   /** Returns the `ProfileStatus` this profile should have right now. */
@@ -42,46 +117,66 @@ export class StudentProfile {
   }
 
   withProgramCode(code: string): StudentProfile {
-    return this.copy({ programCode: code })
+    return StudentProfile.rehydrate({ ...this.#props, programCode: code })
   }
 
   withPhone(phone: string | undefined): StudentProfile {
-    return this.copy({ phone })
+    return StudentProfile.rehydrate({ ...this.#props, phone })
   }
 
   withAcademicInfo(info: AcademicInfo | undefined): StudentProfile {
-    return this.copy({ academicInfo: info })
+    return StudentProfile.rehydrate({ ...this.#props, academicInfo: info })
   }
 
   withProfileStatus(status: ProfileStatus): StudentProfile {
-    return this.copy({ profileStatus: status })
+    return StudentProfile.rehydrate({ ...this.#props, profileStatus: status })
   }
 
   withSemester(semesterId: string, selectedAt: Date): StudentProfile {
     // semesterSelectedAt is set only on the first successful selection.
-    const preserved = this.semesterSelectedAt ?? selectedAt
-    return this.copy({ semesterId, semesterSelectedAt: preserved })
+    const preserved = this.#props.semesterSelectedAt ?? selectedAt
+    return StudentProfile.rehydrate({
+      ...this.#props,
+      semesterId,
+      semesterSelectedAt: preserved,
+    })
   }
 
-  private copy(patch: Partial<StudentProfileFields>): StudentProfile {
-    return new StudentProfile(
-      patch.studentNumber ?? this.studentNumber,
-      patch.profileStatus ?? this.profileStatus,
-      'programCode' in patch ? patch.programCode : this.programCode,
-      'phone' in patch ? patch.phone : this.phone,
-      'academicInfo' in patch ? patch.academicInfo : this.academicInfo,
-      'semesterId' in patch ? patch.semesterId : this.semesterId,
-      'semesterSelectedAt' in patch ? patch.semesterSelectedAt : this.semesterSelectedAt
-    )
+  /**
+   * Reconcile `profileStatus` after field changes. Delegates to
+   * `markComplete(now)` when the profile now satisfies `isComplete()`
+   * (stamps `confirmedAt` on the first-complete transition; idempotent
+   * afterwards). Otherwise resyncs `profileStatus` from `deriveStatus()`.
+   *
+   * Callers mutate fields via `with*`, then call `settleStatus` once to
+   * arrive at a valid terminal state — no manual `isComplete ? :`
+   * branching at the handler.
+   */
+  settleStatus(now: Date): StudentProfile {
+    return this.isComplete()
+      ? this.markComplete(now)
+      : this.withProfileStatus(this.deriveStatus())
   }
-}
 
-interface StudentProfileFields {
-  studentNumber: string
-  profileStatus: ProfileStatus
-  programCode: string | undefined
-  phone: string | undefined
-  academicInfo: AcademicInfo | undefined
-  semesterId: string | undefined
-  semesterSelectedAt: Date | undefined
+  /**
+   * Domain event: transition this profile to `complete` and stamp
+   * `academicInfo.confirmedAt` with `now`. Idempotent — a profile already
+   * complete keeps its original `confirmedAt` (no re-stamping).
+   *
+   * Precondition: `isComplete()` must be true. Callers that haven't
+   * verified completeness should call `settleStatus(now)` instead.
+   */
+  markComplete(now: Date): StudentProfile {
+    if (!this.isComplete()) {
+      throw new Error('Cannot markComplete: profile does not satisfy isComplete()')
+    }
+    const academic = this.#props.academicInfo!
+    const stampedAcademic =
+      academic.confirmedAt !== undefined ? academic : academic.withConfirmedAt(now)
+    return StudentProfile.rehydrate({
+      ...this.#props,
+      profileStatus: 'complete',
+      academicInfo: stampedAcademic,
+    })
+  }
 }

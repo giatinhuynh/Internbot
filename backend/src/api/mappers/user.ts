@@ -14,6 +14,7 @@ import type {
 } from '../dto/user'
 import type { AcademicInfo } from '../../domain/value-objects/academic-info'
 import type { StudentProfile } from '../../domain/value-objects/student-profile'
+import { formatETag, parseIfMatch } from '../utils/etag'
 
 /**
  * Mappers between api wire shapes and application/domain types. Ensures the
@@ -33,7 +34,7 @@ export function toSyncUserCommand(actor: RequestActor, body: AuthSyncRequest): S
 
 export function toUpdateUserProfileCommand(
   actor: RequestActor,
-  targetId: string,
+  userId: string,
   ifMatch: string | undefined,
   body: PatchUserRequest
 ): UpdateUserProfileCommand {
@@ -49,14 +50,15 @@ export function toUpdateUserProfileCommand(
     patch.phone = body.studentProfile.phone
   }
   if (academicInfo !== undefined) {
-    patch.academicInfo = academicInfo as AcademicInfoPatch
+    patch.academicInfo = academicInfo === null ? null : (academicInfo as AcademicInfoPatch)
   }
 
+  const expectedVersion = parseIfMatch(ifMatch)
   return {
     actor,
-    targetId,
-    expectedETag: ifMatch,
+    userId,
     patch,
+    ...(expectedVersion !== undefined ? { metadata: { expectedVersion } } : {}),
   }
 }
 
@@ -109,7 +111,7 @@ function deriveWorkflowStep(p: StudentProfile): CurrentWorkflowStep {
 }
 
 export function toUserResponse(result: UserResult): UserResponse {
-  const u = result.record.user
+  const u = result.user
   if (u.isStudent()) {
     return {
       id: u.id,
@@ -133,5 +135,5 @@ export function toUserResponse(result: UserResult): UserResponse {
 }
 
 export function etagFrom(result: UserResult): string {
-  return result.record.etag
+  return formatETag(result.user.version)
 }

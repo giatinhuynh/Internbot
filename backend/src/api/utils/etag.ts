@@ -1,23 +1,25 @@
-import type { DocumentSnapshot } from 'firebase-admin/firestore'
-
 /**
- * Compute a weak ETag from a Firestore document snapshot's update time.
+ * ETag helpers — HTTP representation metadata (RFC 9110). Lives at the api
+ * boundary so the domain stays HTTP-free. The domain-level concurrency token
+ * is `User.version` (a monotonically increasing number); we format it here
+ * as a weak ETag and parse `If-Match` back to the same number.
+ *
  * Opaque to clients per WORKFLOW-API-SPEC.md §7.0 Concurrency.
  */
-export function computeETag(snap: Pick<DocumentSnapshot, 'updateTime'>): string {
-  const updateTime = snap.updateTime
-  if (!updateTime) {
-    throw new Error('Cannot compute ETag: snapshot has no updateTime')
-  }
-  return `W/"${updateTime.toMillis()}"`
+export function formatETag(version: number): string {
+  return `W/"${version}"`
 }
 
 /**
- * Check an incoming If-Match header against the current document ETag.
- * Returns true on match or when the client did not send If-Match (opt-in concurrency).
- * Returns false when the client sent If-Match and it does not match.
+ * Parse an `If-Match` header into a domain version. Accepts both weak
+ * (`W/"123"`) and strong (`"123"`) forms. Returns `undefined` when the header
+ * is absent (opt-in concurrency) or when the token is malformed — the
+ * handler treats the latter as "no precondition" rather than failing at
+ * the api boundary, because version mismatch produces the same 412 either way.
  */
-export function matchesIfMatch(ifMatch: string | undefined, currentEtag: string): boolean {
-  if (ifMatch === undefined || ifMatch === '') return true
-  return ifMatch === currentEtag
+export function parseIfMatch(header: string | undefined): number | undefined {
+  if (header === undefined || header === '') return undefined
+  const match = /^(?:W\/)?"(\d+)"$/.exec(header.trim())
+  if (!match) return undefined
+  return Number(match[1])
 }

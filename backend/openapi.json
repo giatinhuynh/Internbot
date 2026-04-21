@@ -25,7 +25,9 @@
         "operationId": "getHealth",
         "summary": "Health probe",
         "description": "Public, unauthenticated. Returns 200 when the backend is serving requests.",
-        "tags": ["Health"],
+        "tags": [
+          "Health"
+        ],
         "responses": {
           "200": {
             "description": "Service is healthy",
@@ -45,7 +47,9 @@
         "operationId": "authSync",
         "summary": "Verify Firebase identity and return/create the platform user",
         "description": "On first call for a given `firebaseUid` creates a `users/{id}` document, sets `role: student`, and writes Firebase custom claims `{ platformUserId, role }`. Subsequent calls are idempotent. See WORKFLOW-API-SPEC.md §7.1.",
-        "tags": ["Authentication"],
+        "tags": [
+          "Authentication"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -141,7 +145,9 @@
         "operationId": "getUser",
         "summary": "Return a platform user",
         "description": "Polymorphic response shape by role. Students may read only their own record; coordinators may read any. See WORKFLOW-API-SPEC.md §7.2.",
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -214,7 +220,9 @@
         "operationId": "patchUser",
         "summary": "Update the caller's student profile",
         "description": "Student-only. Top-level identity fields (`email`, `role`, `firebaseUid`, `status`, `onboardingStage`) are not writable. `profileStatus` is derived server-side. `studentProfile.studentNumber` is immutable after first sync. See WORKFLOW-API-SPEC.md §7.2.",
-        "tags": ["Users"],
+        "tags": [
+          "Users"
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -368,7 +376,9 @@
             "$ref": "#/components/schemas/StudentProfilePatch"
           }
         },
-        "required": ["studentProfile"],
+        "required": [
+          "studentProfile"
+        ],
         "additionalProperties": false,
         "description": "Body for PATCH /api/v1/users/:id. Top-level identity fields (email, role, firebaseUid, status, onboardingStage) are rejected with 400."
       },
@@ -397,7 +407,15 @@
             ]
           },
           "academicInfo": {
-            "$ref": "#/components/schemas/AcademicInfoRequest"
+            "description": "Replace the academic info block, or `null` to clear it (returns the profile to incomplete).",
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AcademicInfoRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "additionalProperties": false
@@ -411,7 +429,10 @@
           },
           "programLevel": {
             "type": "string",
-            "enum": ["undergraduate", "postgraduate"]
+            "enum": [
+              "undergraduate",
+              "postgraduate"
+            ]
           },
           "unitsAttempted": {
             "type": "number",
@@ -429,11 +450,19 @@
           },
           "currentStudyLoad": {
             "type": "string",
-            "enum": ["full_time", "part_time", "unknown"]
+            "enum": [
+              "full_time",
+              "part_time",
+              "unknown"
+            ]
           },
           "programStatus": {
             "type": "string",
-            "enum": ["active_in_program", "completed", "discontinued"]
+            "enum": [
+              "active_in_program",
+              "completed",
+              "discontinued"
+            ]
           },
           "majors": {
             "type": "array",
@@ -474,7 +503,10 @@
             "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z))$"
           }
         },
-        "required": ["status", "timestamp"],
+        "required": [
+          "status",
+          "timestamp"
+        ],
         "additionalProperties": false
       },
       "UserResponse": {
@@ -520,11 +552,18 @@
           },
           "status": {
             "type": "string",
-            "enum": ["active", "inactive", "blocked"]
+            "enum": [
+              "active",
+              "inactive",
+              "blocked"
+            ]
           },
           "onboardingStage": {
             "type": "string",
-            "enum": ["profile_pending", "profile_complete"]
+            "enum": [
+              "profile_pending",
+              "profile_complete"
+            ]
           },
           "role": {
             "type": "string",
@@ -623,10 +662,19 @@
           },
           "profileStatus": {
             "type": "string",
-            "enum": ["incomplete", "complete"]
+            "enum": [
+              "incomplete",
+              "complete"
+            ]
           }
         },
-        "required": ["studentNumber", "programCode", "phone", "academicInfo", "profileStatus"],
+        "required": [
+          "studentNumber",
+          "programCode",
+          "phone",
+          "academicInfo",
+          "profileStatus"
+        ],
         "additionalProperties": false,
         "description": "Embedded student profile on a User response (see §8.2A)."
       },
@@ -639,11 +687,18 @@
           },
           "programLevel": {
             "type": "string",
-            "enum": ["undergraduate", "postgraduate"]
+            "enum": [
+              "undergraduate",
+              "postgraduate"
+            ]
           },
           "programStatus": {
             "type": "string",
-            "enum": ["active_in_program", "completed", "discontinued"]
+            "enum": [
+              "active_in_program",
+              "completed",
+              "discontinued"
+            ]
           },
           "majors": {
             "type": "array",
@@ -672,7 +727,11 @@
           },
           "currentStudyLoad": {
             "type": "string",
-            "enum": ["full_time", "part_time", "unknown"]
+            "enum": [
+              "full_time",
+              "part_time",
+              "unknown"
+            ]
           },
           "notes": {
             "type": "string"
@@ -727,18 +786,32 @@
           },
           "status": {
             "type": "string",
-            "enum": ["active", "inactive", "blocked"]
+            "enum": [
+              "active",
+              "inactive",
+              "blocked"
+            ]
           },
           "onboardingStage": {
             "type": "string",
-            "enum": ["profile_pending", "profile_complete"]
+            "enum": [
+              "profile_pending",
+              "profile_complete"
+            ]
           },
           "role": {
             "type": "string",
             "const": "coordinator"
           }
         },
-        "required": ["id", "email", "displayName", "status", "onboardingStage", "role"],
+        "required": [
+          "id",
+          "email",
+          "displayName",
+          "status",
+          "onboardingStage",
+          "role"
+        ],
         "additionalProperties": false,
         "description": "User record for role=coordinator. Identity fields only, no studentProfile."
       },
@@ -765,7 +838,13 @@
             "$ref": "#/components/schemas/ErrorBody"
           }
         },
-        "required": ["type", "title", "status", "detail", "error"],
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "error"
+        ],
         "additionalProperties": false,
         "description": "RFC 9457 Problem Details wrapped with the domain error envelope — see docs/ERROR-HANDLING.md."
       },
@@ -804,7 +883,10 @@
             }
           }
         },
-        "required": ["code", "message"],
+        "required": [
+          "code",
+          "message"
+        ],
         "additionalProperties": false
       },
       "ErrorField": {
@@ -822,7 +904,11 @@
             "type": "string"
           }
         },
-        "required": ["field", "code", "message"],
+        "required": [
+          "field",
+          "code",
+          "message"
+        ],
         "additionalProperties": false
       }
     },

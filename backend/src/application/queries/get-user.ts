@@ -15,7 +15,7 @@ import { NotFoundError, ForbiddenError } from '../../domain/errors'
  */
 export interface GetUserQuery {
   actor: RequestActor
-  targetId: string
+  userId: string
 }
 
 export class GetUserQueryHandler {
@@ -30,14 +30,14 @@ export class GetUserQueryHandler {
       )
     }
 
-    if (platformUser.role === 'student' && platformUser.id !== q.targetId) {
+    if (platformUser.role === 'student' && platformUser.id !== q.userId) {
       throw new ForbiddenError('Students may only read their own record', 'student_not_owner')
     }
 
     return this.uow.execute(async (ctx) => {
-      const record = await ctx.users.findById(q.targetId)
-      if (!record) throw new NotFoundError('User', q.targetId)
-      return { record }
+      const user = await ctx.users.findById(q.userId)
+      if (!user) throw new NotFoundError('User', q.userId)
+      return { user }
     })
   }
 }

@@ -59,18 +59,17 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
 
     await update.handle({
       actor: actorFor(student.id, 'student'),
-      targetId: student.id,
-      expectedETag: undefined,
+      userId: student.id,
       patch: { programCode: 'BP096', academicInfo: completeAcademicInfo },
     })
 
-    const { record } = await read.handle({
+    const { user } = await read.handle({
       actor: actorFor(student.id, 'coordinator'),
-      targetId: student.id,
+      userId: student.id,
     })
-    expect(record.user.studentProfile?.profileStatus).toBe('complete')
-    expect(record.user.studentProfile?.academicInfo?.confirmedAt).toBeInstanceOf(Date)
-    expect(record.user.onboardingStage).toBe('profile_complete')
+    expect(user.studentProfile?.profileStatus).toBe('complete')
+    expect(user.studentProfile?.academicInfo?.confirmedAt).toBeInstanceOf(Date)
+    expect(user.onboardingStage).toBe('profile_complete')
   })
 
   it('attempting to change studentNumber to a different value throws ValidationError with immutable_field', async () => {
@@ -80,9 +79,8 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
     await expect(
       update.handle({
         actor: actorFor(student.id, 'student'),
-        targetId: student.id,
-        expectedETag: undefined,
-        patch: { studentNumber: `s${Math.floor(Math.random() * 1e9)}` },
+        userId: student.id,
+          patch: { studentNumber: `s${Math.floor(Math.random() * 1e9)}` },
       })
     ).rejects.toMatchObject({ name: 'ValidationError', reason: 'immutable_field' })
   })
@@ -93,8 +91,7 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
 
     await update.handle({
       actor: actorFor(student.id, 'student'),
-      targetId: student.id,
-      expectedETag: undefined,
+      userId: student.id,
       patch: { studentNumber: student.studentNumber, programCode: 'BP096' },
     })
   })
@@ -106,9 +103,8 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
     await expect(
       update.handle({
         actor: actorFor(`usr_${randomUUID()}`, 'coordinator'),
-        targetId: student.id,
-        expectedETag: undefined,
-        patch: { programCode: 'BP096' },
+        userId: student.id,
+          patch: { programCode: 'BP096' },
       })
     ).rejects.toMatchObject({
       name: 'MethodNotAllowedError',
@@ -125,9 +121,8 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
     await expect(
       update.handle({
         actor: actorFor(other.id, 'student'),
-        targetId: owner.id,
-        expectedETag: undefined,
-        patch: { programCode: 'BP096' },
+        userId: owner.id,
+          patch: { programCode: 'BP096' },
       })
     ).rejects.toMatchObject({ name: 'ForbiddenError', reason: 'student_not_owner' })
   })
@@ -139,8 +134,8 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
     await expect(
       update.handle({
         actor: actorFor(student.id, 'student'),
-        targetId: student.id,
-        expectedETag: 'W/"0"',
+        userId: student.id,
+        metadata: { expectedVersion: 0 },
         patch: { programCode: 'BP096' },
       })
     ).rejects.toMatchObject({ name: 'PreconditionFailedError', reason: 'etag_mismatch' })
@@ -153,17 +148,16 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
 
     await update.handle({
       actor: actorFor(student.id, 'student'),
-      targetId: student.id,
-      expectedETag: undefined,
+      userId: student.id,
       patch: { programCode: 'BP096' },
     })
 
-    const { record } = await read.handle({
+    const { user } = await read.handle({
       actor: actorFor(student.id, 'coordinator'),
-      targetId: student.id,
+      userId: student.id,
     })
-    expect(record.user.studentProfile?.profileStatus).toBe('incomplete')
-    expect(record.user.studentProfile?.academicInfo?.confirmedAt).toBeUndefined()
+    expect(user.studentProfile?.profileStatus).toBe('incomplete')
+    expect(user.studentProfile?.academicInfo?.confirmedAt).toBeUndefined()
   })
 
   it('confirmedAt is NOT rewritten on subsequent complete-to-complete patches', async () => {
@@ -173,28 +167,26 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
 
     await update.handle({
       actor: actorFor(student.id, 'student'),
-      targetId: student.id,
-      expectedETag: undefined,
+      userId: student.id,
       patch: { programCode: 'BP096', academicInfo: completeAcademicInfo },
     })
     const first = await read.handle({
       actor: actorFor(student.id, 'coordinator'),
-      targetId: student.id,
+      userId: student.id,
     })
-    const firstConfirmedAt = first.record.user.studentProfile?.academicInfo?.confirmedAt
+    const firstConfirmedAt = first.user.studentProfile?.academicInfo?.confirmedAt
     expect(firstConfirmedAt).toBeInstanceOf(Date)
 
     await update.handle({
       actor: actorFor(student.id, 'student'),
-      targetId: student.id,
-      expectedETag: undefined,
+      userId: student.id,
       patch: { academicInfo: { ...completeAcademicInfo, gpa: 3.4 } },
     })
     const second = await read.handle({
       actor: actorFor(student.id, 'coordinator'),
-      targetId: student.id,
+      userId: student.id,
     })
-    const secondConfirmedAt = second.record.user.studentProfile?.academicInfo?.confirmedAt
+    const secondConfirmedAt = second.user.studentProfile?.academicInfo?.confirmedAt
     expect(secondConfirmedAt?.getTime()).toBe(firstConfirmedAt?.getTime())
   })
 })

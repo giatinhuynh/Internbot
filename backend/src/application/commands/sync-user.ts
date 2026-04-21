@@ -3,6 +3,7 @@ import type { UnitOfWork } from '../ports/unit-of-work'
 import type { PlatformClaimsService } from '../ports/platform-claims-service'
 import { ValidationError } from '../../domain/errors'
 import { StudentProfile } from '../../domain/value-objects/student-profile'
+import { User } from '../../domain/entities/user'
 
 /**
  * POST /api/v1/auth/sync command — verifies the Firebase identity and returns
@@ -35,14 +36,15 @@ export class SyncUserCommandHandler {
   ) {}
 
   async handle(cmd: SyncUserCommand): Promise<SyncUserResult> {
-    const outcome = await this.uow.execute(async (ctx) => {
-      const existing = await ctx.users.findByFirebaseUid(cmd.actor.firebaseUid)
+    const outcome = await this.uow.execute(async (uow) => {
+      const existing = await uow.users.findByFirebaseUid(cmd.actor.firebaseUid)
 
       if (existing) {
-        if (cmd.displayName !== undefined && cmd.displayName !== existing.user.displayName) {
-          await ctx.users.update(existing.user.id, { displayName: cmd.displayName })
+        if (cmd.displayName !== undefined && cmd.displayName !== existing.displayName) {
+          existing.changeDisplayName(cmd.displayName)
+          await uow.users.save(existing)
         }
-        return { id: existing.user.id, role: existing.user.role, created: false }
+        return { id: existing.id, role: existing.role, created: false }
       }
 
       if (!cmd.studentNumber) {
@@ -59,19 +61,26 @@ export class SyncUserCommandHandler {
         )
       }
 
-      const { id } = await ctx.users.create({
+      const user = User.create({
+        id: '',
+        version: 0,
         firebaseUid: cmd.actor.firebaseUid,
         email: cmd.actor.email ?? '',
         role: 'student',
-        ...(cmd.displayName !== undefined ? { displayName: cmd.displayName } : {}),
+        status: 'active',
+        onboardingStage: 'profile_pending',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        displayName: cmd.displayName,
         studentProfile: newIncompleteProfile(cmd.studentNumber),
       })
+      const { id } = await uow.users.create(user)
       return { id, role: 'student' as const, created: true }
     })
 
-    // After the transaction commits, set Firebase custom claims so the next
-    // ID token the caller mints carries the platform identity. Idempotent —
-    // re-setting the same values is harmless.
+    // After the transaction commits, set Firebase custom claims so the
+    // next ID token the caller mints carries the platform identity.
+    // Idempotent — re-setting the same values is harmless.
     await this.platformClaims.set(cmd.actor.firebaseUid, {
       platformUserId: outcome.id,
       role: outcome.role,
@@ -82,13 +91,13 @@ export class SyncUserCommandHandler {
 }
 
 function newIncompleteProfile(studentNumber: string): StudentProfile {
-  return new StudentProfile(
+  return StudentProfile.create({
     studentNumber,
-    'incomplete',
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    undefined
-  )
+    profileStatus: 'incomplete',
+    programCode: undefined,
+    phone: undefined,
+    academicInfo: undefined,
+    semesterId: undefined,
+    semesterSelectedAt: undefined,
+  })
 }

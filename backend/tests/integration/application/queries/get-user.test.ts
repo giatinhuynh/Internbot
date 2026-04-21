@@ -51,12 +51,12 @@ describe('GetUserQueryHandler — integration', () => {
 
     const result = await handler.handle({
       actor: actorFor(student.id, 'student'),
-      targetId: student.id,
+      userId: student.id,
     })
 
-    expect(result.record.user.id).toBe(student.id)
-    expect(result.record.user.role).toBe('student')
-    expect(result.record.etag).toMatch(/^W\/"\d+"$/)
+    expect(result.user.id).toBe(student.id)
+    expect(result.user.role).toBe('student')
+    expect(result.user.version).toBeGreaterThan(0)
   })
 
   it('coordinator reads any student', async () => {
@@ -65,9 +65,9 @@ describe('GetUserQueryHandler — integration', () => {
 
     const result = await handler.handle({
       actor: actorFor(`usr_${randomUUID()}`, 'coordinator'),
-      targetId: student.id,
+      userId: student.id,
     })
-    expect(result.record.user.id).toBe(student.id)
+    expect(result.user.id).toBe(student.id)
   })
 
   it('student reading another student throws ForbiddenError with student_not_owner', async () => {
@@ -76,7 +76,7 @@ describe('GetUserQueryHandler — integration', () => {
     const handler = new GetUserQueryHandler(new FirestoreUnitOfWork())
 
     await expect(
-      handler.handle({ actor: actorFor(other.id, 'student'), targetId: owner.id })
+      handler.handle({ actor: actorFor(other.id, 'student'), userId: owner.id })
     ).rejects.toMatchObject({ name: 'ForbiddenError', reason: 'student_not_owner' })
   })
 
@@ -85,7 +85,7 @@ describe('GetUserQueryHandler — integration', () => {
     await expect(
       handler.handle({
         actor: actorFor('usr_ghost', 'coordinator'),
-        targetId: `usr_${randomUUID()}`,
+        userId: `usr_${randomUUID()}`,
       })
     ).rejects.toMatchObject({ name: 'NotFoundError' })
   })
@@ -99,7 +99,7 @@ describe('GetUserQueryHandler — integration', () => {
     }
 
     await expect(
-      handler.handle({ actor: preSync, targetId: 'usr_whatever' })
+      handler.handle({ actor: preSync, userId: 'usr_whatever' })
     ).rejects.toMatchObject({ name: 'ForbiddenError', reason: 'no_platform_user' })
   })
 })

@@ -12,19 +12,19 @@ function buildAcademicInfo(
     confirmedAt: Date | undefined
   }> = {}
 ): AcademicInfo {
-  return new AcademicInfo(
-    overrides.programName ?? 'Bachelor of Software Engineering',
-    overrides.programLevel ?? 'undergraduate',
-    overrides.unitsAttempted ?? 192,
-    overrides.creditUnitsEarned ?? 168,
-    overrides.gpa ?? 3.2,
-    overrides.currentStudyLoad ?? 'full_time',
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    overrides.confirmedAt
-  )
+  return AcademicInfo.rehydrate({
+    programName: overrides.programName ?? 'Bachelor of Software Engineering',
+    programLevel: overrides.programLevel ?? 'undergraduate',
+    unitsAttempted: overrides.unitsAttempted ?? 192,
+    creditUnitsEarned: overrides.creditUnitsEarned ?? 168,
+    gpa: overrides.gpa ?? 3.2,
+    currentStudyLoad: overrides.currentStudyLoad ?? 'full_time',
+    programStatus: undefined,
+    majors: undefined,
+    minors: undefined,
+    notes: undefined,
+    confirmedAt: overrides.confirmedAt,
+  })
 }
 
 describe('AcademicInfo', () => {
