@@ -1,58 +1,89 @@
 import { z } from 'zod'
+import {
+  programLevelValues,
+  programStatusValues,
+  studyLoadValues,
+} from '../../domain/value-objects/user-enums'
 
 /**
  * Request body schemas for user-facing routes. Zod lives only at api/infra
  * boundaries — domain and application are zod-free.
+ *
+ * Schemas carry `.meta({ id })` for OpenAPI 3.1 generation via zod-openapi;
+ * the same Zod object drives runtime validation + the published spec.
  */
 
 export const authSyncRequestSchema = z
   .object({
-    studentNumber: z.string().trim().min(1).optional(),
-    displayName: z.string().trim().min(1).optional(),
+    studentNumber: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .meta({
+        example: 's1234567',
+        description:
+          'Required on the first call (creates the student profile). Immutable after first-set; ignored on subsequent calls.',
+      }),
+    displayName: z.string().trim().min(1).optional().meta({ example: 'Alex Chen' }),
   })
   .strict()
+  .meta({
+    id: 'AuthSyncRequest',
+    description: 'Body for POST /api/v1/auth/sync. All fields optional on repeat calls.',
+  })
 
 export type AuthSyncRequest = z.infer<typeof authSyncRequestSchema>
-
-const programLevel = z.enum(['undergraduate', 'postgraduate'])
-const programStatus = z.enum(['active_in_program', 'completed', 'discontinued'])
-const studyLoad = z.enum(['full_time', 'part_time', 'unknown'])
 
 const academicInfoRequestSchema = z
   .object({
     programName: z.string().min(1),
-    programLevel,
+    programLevel: z.enum(programLevelValues),
     unitsAttempted: z.number().nonnegative(),
     creditUnitsEarned: z.number().nonnegative(),
-    gpa: z.number().min(0).max(4),
-    currentStudyLoad: studyLoad,
-    programStatus: programStatus.optional(),
+    gpa: z.number().min(0).max(4).meta({ description: 'GPA on the RMIT /4.0 scale.' }),
+    currentStudyLoad: z.enum(studyLoadValues),
+    programStatus: z.enum(programStatusValues).optional(),
     majors: z.array(z.string()).optional(),
     minors: z.array(z.string()).optional(),
     notes: z.string().optional(),
   })
   .strict()
+  .meta({ id: 'AcademicInfoRequest' })
 
 export const studentProfilePatchSchema = z
   .object({
-    studentNumber: z.string().min(1).optional(),
-    programCode: z.string().min(1).optional(),
+    studentNumber: z
+      .string()
+      .min(1)
+      .optional()
+      .meta({
+        description:
+          'Same value as first-sync is a no-op; a different value returns 400 `immutable_field`.',
+      }),
+    programCode: z.string().min(1).optional().meta({ example: 'BP096' }),
     phone: z.string().min(1).nullable().optional(),
     academicInfo: academicInfoRequestSchema.optional(),
   })
   .strict()
+  .meta({ id: 'StudentProfilePatch' })
 
 export const patchUserRequestSchema = z
   .object({
     studentProfile: studentProfilePatchSchema,
   })
   .strict()
+  .meta({
+    id: 'PatchUserRequest',
+    description:
+      'Body for PATCH /api/v1/users/:id. Top-level identity fields (email, role, firebaseUid, status, onboardingStage) are rejected with 400.',
+  })
 
 export type PatchUserRequest = z.infer<typeof patchUserRequestSchema>
 
 /**
- * Writable fields rejected up front with a precise 400 rather than a generic
- * Zod "unrecognized key" failure. Keeps the spec §7.2 "immutable_field"
+ * Top-level fields rejected up front with a precise 400 rather than a generic
+ * Zod "unrecognized key" failure. Keeps the spec §7.2 `immutable_field`
  * reason cleanly surfaced.
  */
 export const FORBIDDEN_TOP_LEVEL_FIELDS: ReadonlySet<string> = new Set([

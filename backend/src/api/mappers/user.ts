@@ -77,8 +77,8 @@ function academicInfoToResponse(a: AcademicInfo): AcademicInfoResponse {
     confirmedAt: dateToIso(a.confirmedAt),
   }
   if (a.programStatus !== undefined) out.programStatus = a.programStatus
-  if (a.majors !== undefined) out.majors = a.majors
-  if (a.minors !== undefined) out.minors = a.minors
+  if (a.majors !== undefined) out.majors = [...a.majors]
+  if (a.minors !== undefined) out.minors = [...a.minors]
   if (a.notes !== undefined) out.notes = a.notes
   return out
 }

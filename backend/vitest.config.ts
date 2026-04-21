@@ -64,8 +64,11 @@ export default defineConfig({
           include: ['tests/integration/**/*.test.ts'],
           environment: 'node',
           env: emulatorEnv,
-          testTimeout: 15_000,
-          hookTimeout: 15_000,
+          // Bumped — when the whole pyramid runs in parallel, integration +
+          // component both hit the same Firestore+Auth emulator and first
+          // tests in a file bear emulator-connection setup cost under load.
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
       {
@@ -75,8 +78,8 @@ export default defineConfig({
           include: ['tests/component/**/*.test.ts'],
           environment: 'node',
           env: emulatorEnv,
-          testTimeout: 20_000,
-          hookTimeout: 20_000,
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
     ],

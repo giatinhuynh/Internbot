@@ -6,6 +6,7 @@ import { createAuthMiddleware } from './middleware/auth'
 import { errorHandler } from './middleware/error-handler'
 import { healthRouter } from './routes/health'
 import { createApiRouter } from './routes'
+import { createOpenapiRouter } from './routes/openapi'
 import { verifyFirebaseToken, type VerifyToken } from './auth/firebase-token-verifier'
 import { firebasePlatformClaimsService } from '../infrastructure/services/firebase-platform-claims-service'
 import { firestoreUnitOfWork } from '../infrastructure/firestore/firestore-unit-of-work'
@@ -60,6 +61,7 @@ export function createApp({
 
   // Public routes (no auth)
   app.use('/api/health', healthRouter)
+  app.use('/api', createOpenapiRouter()) // /api/openapi.json + /api/docs
 
   // Protected routes — Firebase ID token required
   app.use('/api/v1', authMiddleware, createApiRouter({ uow, platformClaimsService }))
