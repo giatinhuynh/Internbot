@@ -1,6 +1,8 @@
 # Git Workflow
 
-This project uses **Gitflow**. All branch management is automated via Claude Code skills.
+This project uses **Gitflow** + **Jira** (project `IC` — Internbot-Capstone). All branch management is automated via Claude Code skills.
+
+Every feature, fix, or chore is tracked by a Jira ticket (`IC-*`). The ticket key appears in the branch name, commit trailer, and PR title so Atlassian's GitHub integration can auto-link and auto-transition.
 
 ## Branch Structure
 
@@ -16,11 +18,13 @@ hotfix/*     ← urgent production fixes (branched from main)
 
 ## Branch Naming
 
-| Type    | Pattern                | Example                      |
-| ------- | ---------------------- | ---------------------------- |
-| Feature | `feature/{kebab-case}` | `feature/invoice-pdf-export` |
-| Hotfix  | `hotfix/{kebab-case}`  | `hotfix/auth-token-expiry`   |
-| Release | `release/{semver}`     | `release/1.3.0`              |
+| Type    | Pattern                          | Example                             |
+| ------- | -------------------------------- | ----------------------------------- |
+| Feature | `feature/IC-XX-{kebab-case}`     | `feature/IC-57-phase-1-identity`    |
+| Hotfix  | `hotfix/IC-XX-{kebab-case}`      | `hotfix/IC-91-auth-token-expiry`    |
+| Release | `release/{semver}`               | `release/1.3.0`                     |
+
+Feature and hotfix branches always carry the Jira ticket key. Release branches are versioned, not ticket-scoped.
 
 ## Workflow
 
@@ -42,23 +46,58 @@ hotfix/*     ← urgent production fixes (branched from main)
 /git-release → creates release/* → version bump → PR to main → merge → tag → back-merge to develop
 ```
 
-## Commit Messages (Conventional Commits)
+## Commit Messages (Conventional Commits + Jira)
 
-The `commit-msg` hook enforces this format:
+The `commit-msg` hook enforces Conventional Commits. We additionally add a Jira trailer on the last line of the message body so every commit links to its ticket.
 
 ```
-type(scope): description
+<type>(<scope>): <description>
+
+<body — optional paragraph>
+
+IC-XX
+```
 
 Examples:
-feat: add invoice PDF export
-fix(auth): handle token expiry on refresh
-docs: update Firestore schema for invoices
-refactor(backend): extract auth middleware
-test: add integration tests for health route
-chore: upgrade firebase-admin to v13
+
+```
+feat(auth): implement POST /auth/sync
+
+IC-57
 ```
 
+```
+fix(auth): handle token expiry on refresh
+
+Closes IC-91
+```
+
+`IC-XX` alone adds a reference; `Closes IC-XX` both references and transitions the ticket to Done when the PR merges (Atlassian GitHub integration).
+
 **Types:** `feat` · `fix` · `docs` · `style` · `refactor` · `test` · `chore` · `build` · `ci` · `perf` · `revert`
+
+## Pull Requests
+
+PR title format:
+
+```
+[IC-XX] <type>: <summary>
+```
+
+PR body must include a `Jira` section with `Refs IC-XX` (or `Closes IC-XX`):
+
+```markdown
+## Summary
+- …
+
+## Jira
+- Refs IC-57
+
+## Test plan
+- [ ] …
+```
+
+The `[IC-XX]` prefix is what Atlassian's GitHub app reads for the auto-link in the Jira ticket's development panel.
 
 ## Merge Strategy
 

@@ -4,266 +4,322 @@ Loaded automatically when editing files in `backend/`. Supplements root `CLAUDE.
 
 ---
 
-## Architecture: Clean Architecture
+## Architecture: Clean Architecture + DDD + CQRS
 
-The backend uses Clean Architecture with four layers. Dependency rule: outer layers depend on inner layers, never the reverse.
+Four layers with a strict dependency rule: outer layers depend on inner, never the reverse.
 
 ```
-domain ← application ← infrastructure ← api
+domain  ←  application  ←  infrastructure  ←  api
 ```
+
+Each layer owns its own data model. Mappers sit at every boundary — no type ever leaks across layers.
 
 ```
 backend/src/
-├── index.ts                              # Cloud Function entry — exports `api` via onRequest()
-├── domain/                               # Pure TypeScript — no infrastructure dependencies
-│   ├── errors.ts                         # DomainError subclasses with code (no HTTP status)
+├── index.ts                                        Cloud Functions v2 entry
+│
+├── domain/                                         Pure TypeScript — no zod, no firebase, no express
+│   ├── errors.ts                                   DomainError hierarchy (no HTTP coupling)
+│   ├── entities/
+│   │   └── user.ts                                 User class (id, firebaseUid, role, …)
+│   ├── value-objects/
+│   │   ├── user-enums.ts                           Role, UserStatus, ProfileStatus, …
+│   │   ├── academic-info.ts                        AcademicInfo class (immutable, equals)
+│   │   └── student-profile.ts                      StudentProfile class + isComplete() rule
 │   └── repositories/
-│       └── unitOfWork.ts                 # IRepository<T> + IUnitOfWork interfaces
-├── application/                          # Use cases, ports (interfaces), actor
-│   ├── actor.ts                          # Actor { uid, email, claims } — auth identity
-│   └── ports/
-│       └── tokenVerifier.ts              # TokenVerifier interface (DI contract)
-├── infrastructure/                       # Adapters to external systems
+│       └── user-repository.ts                      UserRepository port + UserRecord { user, etag }
+│
+├── application/                                    Use cases — no zod, no firebase, no express
+│   ├── actor.ts                                    RequestActor + PlatformUser
+│   ├── unit-of-work.ts                             UnitOfWork port + UnitOfWorkContext
+│   ├── models/user.ts                              UserResult (application DTO — never leaks firebaseUid)
+│   ├── ports/                                      External-service ports (interfaces)
+│   │   └── platform-claims-service.ts              PlatformClaimsService — set Firebase custom claims
+│   ├── commands/                                   Write use cases (class handlers)
+│   │   ├── sync-user.ts                            SyncUserCommandHandler → { id, created }
+│   │   └── update-user-profile.ts                  UpdateUserProfileCommandHandler → { id }
+│   └── queries/
+│       └── get-user.ts                             GetUserQueryHandler → UserResult
+│
+├── infrastructure/                                 Adapters — may import domain + application, never api
 │   ├── config/
-│   │   └── firebaseAdmin.ts              # Admin SDK singleton (sole entry point)
-│   ├── auth/
-│   │   └── firebaseTokenVerifier.ts      # Implements TokenVerifier via Firebase Admin
-│   └── firestore/
-│       ├── zodConverter.ts               # Typed Firestore converter with _schemaVersion
-│       └── firestoreUnitOfWork.ts        # Implements IUnitOfWork with Firestore transactions
-└── api/                                  # HTTP delivery — Express routes, middleware
-    ├── app.ts                            # Composition root — wires DI, mounts routes
-    ├── errors.ts                         # ApiError (RFC 9457 Problem Details)
+│   │   └── firebase-admin.ts                       Admin SDK singleton + FieldValue/Timestamp re-exports
+│   ├── firestore/
+│   │   ├── zod-converter.ts                        Typed Firestore converter with _schemaVersion + lazy migration
+│   │   ├── schemas/user.ts                         Zod storage schema (Timestamp-based)
+│   │   ├── mappers/user.ts                         storage ↔ domain (constructs class instances)
+│   │   ├── translate-firestore-errors.ts           Catch/translate Firestore driver errors → DomainError
+│   │   ├── firestore-user-repository.ts            UserRepository impl (transaction-scoped)
+│   │   └── firestore-unit-of-work.ts               UnitOfWork impl (adminDb.runTransaction wrapper)
+│   └── services/
+│       └── firebase-platform-claims-service.ts     PlatformClaimsService adapter (adminAuth.setCustomUserClaims)
+│
+└── api/                                            Outermost — no ports, depends on everything below
+    ├── app.ts                                      Composition root: wires DI into createApp
+    ├── errors.ts                                   ApiError (RFC 9457 + reason/fields/allow)
+    ├── auth/
+    │   └── firebase-token-verifier.ts              VerifyToken fn — reads role/platformUserId from claims (concrete, api is outermost)
     ├── middleware/
-    │   ├── auth.ts                       # createAuthMiddleware(tokenVerifier) — injects DI
-    │   └── errorHandler.ts               # Maps DomainError/ApiError → RFC 9457 response
-    └── routes/
-        ├── index.ts                      # Route registry
-        └── health.ts                     # GET /health — public, no auth
+    │   ├── auth.ts                                 createAuthMiddleware(verifyToken) → builds RequestActor
+    │   └── error-handler.ts                        Maps DomainError/ApiError → RFC 9457 response
+    ├── routes/                                     Router factories (module + Router())
+    │   ├── index.ts                                createApiRouter(deps)
+    │   ├── health.ts                               Public (no auth)
+    │   ├── auth.ts                                 createAuthRouter(deps) — POST /auth/sync
+    │   └── users.ts                                createUsersRouter(deps) — GET/PATCH /users/:id
+    ├── schemas/
+    │   └── user.ts                                 Zod REQUEST body DTOs
+    ├── dto/
+    │   └── user.ts                                 Response DTOs (ISO timestamps)
+    ├── mappers/
+    │   └── user.ts                                 api DTO → command; application result → api DTO
+    └── utils/
+        ├── etag.ts                                 computeETag(snap) / matchesIfMatch
+        ├── pagination.ts                           encodePageToken / decodePageToken
+        └── resolve-user-id.ts                      `me` alias → caller.platformUserId
 ```
 
 ---
 
-## Dependency Rule
+## What each layer uses for each concern
 
-| Layer             | May import from                     | Must NOT import from             |
-| ----------------- | ----------------------------------- | -------------------------------- |
-| `domain/`         | nothing (pure TS)                   | application, infrastructure, api |
-| `application/`    | domain                              | infrastructure, api              |
-| `infrastructure/` | domain, application                 | api                              |
-| `api/`            | domain, application, infrastructure | — (outermost)                    |
-
-The architecture tests in `tests/unit/architecture/architecture.test.ts` enforce this at CI time.
-
----
-
-## Composition Root (`api/app.ts`)
-
-`createApp()` is the DI wiring point. It accepts an optional `TokenVerifier` for testing:
-
-```typescript
-// Production (default)
-const app = createApp()
-
-// Tests — inject a mock instead of calling Firebase
-const app = createApp({ tokenVerifier: mockTokenVerifier })
-```
-
-Never import `firebaseTokenVerifier` directly in route handlers — it's wired once in `app.ts`.
+| Concern | Uses |
+|---|---|
+| Domain entities with behaviour (`User`) | **class** — readonly fields, `with...` methods, `isStudent()` type guards |
+| Domain value objects (`StudentProfile`, `AcademicInfo`) | **class** — readonly fields, `equals()`, colocated domain rules (`isComplete`) |
+| Repository contracts | **interface** (port) — in `domain/repositories/` |
+| Repository implementations | **class** — in `infrastructure/firestore/` |
+| UnitOfWork | **interface** (port) in application + **class** impl in infrastructure |
+| Route handlers / controllers | **plain function** inside a Router factory |
+| CQRS command/query handlers | **class** with flat constructor-injected dependencies, single `handle(cmd)` method |
+| DTOs, command/query payloads, results | **interface** or **type** |
+| Auth helpers (token verifier, claims setter) | **plain function** (no port — api is outermost layer) |
 
 ---
 
-## Route Handler Pattern
+## Naming
+
+| Artifact | Style |
+| --- | --- |
+| Files & folders | `kebab-case` (`firestore-user-repository.ts`, `value-objects/`) |
+| Classes, interfaces, type aliases | `PascalCase` (`SyncUserCommandHandler`, `UserRecord`) |
+| Functions, variables, exports | `lowerCamelCase` (`handleSyncUser`, `verifyFirebaseToken`) |
+| URL path segments (multi-word) | `kebab-case` (`/offer-submissions`) |
+| Express route params | `lowerCamelCase` (`:studentId`) |
+| Enum / status values | `snake_case` (`offer_pending_review`) |
+
+---
+
+## Dependency rule (enforced by `tests/unit/architecture/architecture.test.ts`)
+
+| Layer | May import | Must NOT import |
+| --- | --- | --- |
+| `domain/` | only other `domain/` | zod, firebase-admin, anything outside domain |
+| `application/` | `domain/` | zod, firebase-admin, `infrastructure/`, `api/` |
+| `infrastructure/` | `domain/`, `application/` | `api/` |
+| `api/` | everything below | (none — api is outermost) |
+
+Additional enforced rules:
+
+- `api/routes/` must not import `firebase-admin` directly — delegate through application handlers.
+- No business logic in route handlers — validate body → build command → `handler.handle(cmd)` → serialize.
+- No `console.log` anywhere in `src/`.
+
+---
+
+## CQRS contract
+
+Every use case is one of:
+
+- **Command** — a mutation. Returns `{ id, … }` only (strict CQRS). Route re-dispatches a query for the response body.
+- **Query** — a read. Returns an application DTO.
+
+Handler shape (class):
 
 ```typescript
-import { Router } from 'express'
-import { type Router as ExpressRouter } from 'express'
-import type { AuthenticatedRequest } from '../middleware/auth'
-import type { Request, Response, NextFunction } from 'express'
-import { ApiError } from '../errors'
-import { NotFoundError } from '../../domain/errors'
-import { adminDb } from '../../infrastructure/config/firebaseAdmin'
-import { z } from 'zod'
+// application/commands/sync-user.ts
+export interface SyncUserCommand {
+  actor: RequestActor          // always first: identity is carried in the payload
+  studentNumber?: string
+  displayName?: string
+}
+export interface SyncUserResult { id: string; created: boolean }
 
-const router: ExpressRouter = Router()
+export class SyncUserCommandHandler {
+  constructor(
+    private readonly uow: UnitOfWork,
+    private readonly platformClaims: PlatformClaimsService
+  ) {}
 
-const createItemSchema = z.object({
-  title: z.string().min(1).max(200),
-})
-
-// GET /api/items/:id
-router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { actor } = req as AuthenticatedRequest
-    const { id } = req.params
-
-    const doc = await adminDb
-      .collection('items')
-      .doc(id ?? '')
-      .get()
-    if (!doc.exists) {
-      return next(new NotFoundError('Item', id)) // DomainError → auto-mapped to 404
-    }
-
-    res.json({ item: doc.data() })
-  } catch (err) {
-    next(err)
+  async handle(cmd: SyncUserCommand): Promise<SyncUserResult> {
+    // authz inline (no shared guards module); domain rule checks here
+    return this.uow.execute(async (ctx) => { /* … */ })
   }
-})
-
-// POST /api/items
-router.post('/', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { actor } = req as AuthenticatedRequest
-
-    const parsed = createItemSchema.safeParse(req.body)
-    if (!parsed.success) {
-      return next(
-        new ApiError(400, 'Bad Request', parsed.error.errors[0]?.message ?? 'Invalid input')
-      )
-    }
-
-    const ref = adminDb.collection('items').doc()
-    await ref.set({ ...parsed.data, uid: actor.uid, _schemaVersion: 1 })
-
-    res.status(201).json({ id: ref.id })
-  } catch (err) {
-    next(err)
-  }
-})
-
-export { router as itemsRouter }
+}
 ```
 
-**Rules:**
+Rules:
 
-- Access the authed user via `(req as AuthenticatedRequest).actor` (not `.uid` directly)
-- Throw domain errors (`NotFoundError`, `ForbiddenError`) — they auto-map to HTTP in `errorHandler`
-- Use `next(new ApiError(...))` for HTTP-specific errors without a domain equivalent
-- Never `res.status(500).json(...)` inline — always propagate via `next(err)`
-- Always validate `req.body` with Zod before use
+- **`actor: RequestActor` is the first field of every command/query payload.** Handlers read `cmd.actor.platformUser` directly.
+- **Authz lives inside the handler.** No shared `application/authz/` helpers — each handler owns its own role/ownership checks.
+- **Deps are constructor-injected.** Instantiate once in the router factory.
+- **Handlers never call Firestore directly.** They go through `uow.execute(async (ctx) => { await ctx.users.findById(…) })`.
+- **Commands return identifiers only** (`{ id }` / `{ id, created }`). The route dispatches a follow-up query for the response body.
+- **Errors thrown are DomainErrors** (shared with domain) or `ValidationError` with `reason`/`fields`. The api errorHandler maps to HTTP.
 
 ---
 
-## Error Handling
-
-```
-DomainError (domain/errors.ts)
-    ↓ mapped by ApiError.fromDomainError()
-ApiError (api/errors.ts)
-    ↓ rendered by errorHandler
-RFC 9457 Problem Details response: { type, title, status, detail }
-```
-
-**From a route handler:**
+## Unit of Work
 
 ```typescript
-// Domain errors (preferred — no HTTP coupling)
-next(new NotFoundError('User', uid)) // → 404
-next(new ForbiddenError()) // → 403
-next(new ValidationError('Bad input')) // → 400
+export interface UnitOfWork {
+  execute<T>(work: (ctx: UnitOfWorkContext) => Promise<T>): Promise<T>
+}
 
-// API errors (when no domain equivalent)
-next(new ApiError(422, 'Unprocessable Entity', 'File too large'))
+export interface UnitOfWorkContext {
+  readonly users: UserRepository
+  // Future phases extend: opportunities, internships, semesters, …
+}
 ```
 
-**Error response format (RFC 9457):**
+`uow.execute(work)` opens a persistence session (Firestore transaction in production), constructs session-scoped repositories bound to the transaction, runs `work(ctx)`, and commits. Throwing rolls back.
 
-```json
-{
-  "type": "https://httpstatuses.io/404",
-  "title": "Not Found",
-  "status": 404,
-  "detail": "User 'abc123' not found"
+Firestore quirk: transactions cannot re-read a document after a write in the same txn — so `create`/`update` return `{ id }`; callers re-read via `findById` outside the transaction (the route does this by dispatching a follow-up query for the response body).
+
+---
+
+## Authentication — Firebase custom claims
+
+Identity is resolved from the token itself, no per-request Firestore lookup:
+
+1. First `POST /auth/sync` creates `users/{id}` AND calls `adminAuth.setCustomUserClaims(uid, { platformUserId, role })`.
+2. Client forces `user.getIdToken(true)` to refresh the token and pick up claims.
+3. Subsequent requests: `verifyFirebaseToken` reads `platformUserId` + `role` from decoded token claims and builds `RequestActor`.
+4. Routes that require a synced user check `actor.platformUser !== null` inside the CQRS handler. Only `POST /auth/sync` may run with `platformUser === null`.
+
+---
+
+## Authorization — inside each CQRS handler
+
+No shared guards. Each handler enforces its own rules at the top of `handle()`:
+
+```typescript
+async handle(cmd: GetUserQuery): Promise<UserResult> {
+  const platformUser = cmd.actor.platformUser
+  if (!platformUser) throw new ForbiddenError('...', 'no_platform_user')
+  if (platformUser.role === 'student' && platformUser.id !== cmd.targetId) {
+    throw new ForbiddenError('Students may only read their own record', 'student_not_owner')
+  }
+  // ... work
 }
 ```
 
 ---
 
-## Firestore Zod Converter
+## Error handling
 
-Use `createZodConverter()` for typed collection access with schema validation and lazy migration:
+Full rules: [docs/ERROR-HANDLING.md](../docs/ERROR-HANDLING.md).
+
+Summary:
+
+- **Two error classes only.** `DomainError` (shared by domain + application) and `ApiError` (api-only, HTTP-coupled).
+- **Throw, don't Result.** Express `next(err)` propagates to the middleware.
+- **Infrastructure translates known driver errors at the boundary.** Use `translateFirestoreErrors(fn, { op, id })` around every repo method body. Unknown errors log + rethrow → 500.
+- **Exactly three catch points:** (1) per-repo-method wrapper, (2) one `try { } catch (err) { next(err) }` per route handler, (3) the global `errorHandler` middleware.
+
+---
+
+## Route handler skeleton
 
 ```typescript
-import { z } from 'zod'
-import { createZodConverter } from '../../infrastructure/firestore/zodConverter'
-import { adminDb } from '../../infrastructure/config/firebaseAdmin'
+export function createAuthRouter(deps: AuthRouterDeps): ExpressRouter {
+  const router: ExpressRouter = Router()
+  const syncUser = new SyncUserCommandHandler(deps)
+  const getUser = new GetUserQueryHandler(deps)
 
-const userSchema = z.object({
-  uid: z.string(),
-  email: z.string(),
-  role: z.enum(['user', 'admin']),
-  _schemaVersion: z.literal(1),
-})
-type User = z.infer<typeof userSchema>
+  router.post('/sync', async (req, res, next) => {
+    try {
+      const parsed = authSyncRequestSchema.safeParse(req.body)
+      if (!parsed.success) return next(new ApiError(400, 'Bad Request', ...))
+      const { actor } = req as AuthenticatedRequest
+      const cmd = toSyncUserCommand(actor, parsed.data)
+      const { id, created } = await syncUser.handle(cmd)
+      const result = await getUser.handle({ actor: { ...actor, platformUser: { id, role: 'student' } }, targetId: id })
+      if (created) res.setHeader('Location', `/api/v1/users/${id}`)
+      res.setHeader('ETag', result.record.etag)
+      res.status(created ? 201 : 200).json(toUserResponse(result))
+    } catch (err) { next(err) }
+  })
 
-const userConverter = createZodConverter(userSchema, 1)
-
-// Typed read:
-const ref = adminDb.collection('users').doc(uid).withConverter(userConverter)
-const snap = await ref.get()
-const user = snap.data() // User | undefined — fully typed
+  return router
+}
 ```
 
 ---
 
-## Auth Middleware
+## Firestore access
 
-```typescript
-// Access the authenticated actor in route handlers:
-const { actor } = req as AuthenticatedRequest
-// actor.uid    — Firebase UID
-// actor.email  — email (may be undefined)
-// actor.claims — full decoded token claims
+Routes and handlers never touch `adminDb` directly. All persistence flows:
+
+```
+route handler → handler.handle(cmd) → uow.execute(ctx ⇒ ctx.users.method(…))
+                                          │
+                                          ↓
+                                 FirestoreUserRepository (infra)
+                                 ↓ (wraps with translateFirestoreErrors)
+                                 adminDb + Firestore Transaction
 ```
 
-Public endpoints must be registered before `authMiddleware` in `api/app.ts`.
+Only `infrastructure/firestore/` imports `firebase-admin` (through the re-exports in `infrastructure/config/firebase-admin.ts`).
 
 ---
 
 ## Testing
 
-**Unit tests** — `tests/unit/` — inject `mockTokenVerifier` via `createApp()`:
+**Unit tests** — `tests/unit/` — inject mocks via `createApp({ verifyToken, uow, setPlatformClaims })`:
 
 ```typescript
 import { createApp } from '../../../src/api/app'
-import { mockTokenVerifier, mockActor } from '../../setup'
-import { vi } from 'vitest'
+import { mockVerifyToken, mockPlatformClaimsService, buildMockUow, buildRequestActor } from '../../setup'
 
-const app = createApp({ tokenVerifier: mockTokenVerifier })
+const { uow, users } = buildMockUow()
+const app = createApp({ verifyToken: mockVerifyToken, uow, platformClaimsService: mockPlatformClaimsService })
 
-// Simulate authenticated request:
-vi.mocked(mockTokenVerifier.verify).mockResolvedValue(mockActor)
-
-// Simulate unauthenticated:
-vi.mocked(mockTokenVerifier.verify).mockRejectedValue(new Error('invalid'))
+// Authenticated:
+vi.mocked(mockVerifyToken).mockResolvedValue(buildRequestActor({ platformUser: { id: 'usr_me', role: 'student' } }))
+// Repo stubs:
+users.findById.mockResolvedValueOnce({ user, etag: 'W/"1"' })
 ```
 
-The `tests/setup.ts` also mocks `infrastructure/config/firebaseAdmin` so the SDK never initializes.
+`tests/setup.ts` exports: `mockVerifyToken`, `mockPlatformClaimsService`, `buildMockUow`, `buildRequestActor`, `buildPlatformUser`, `buildMockUserRepository`.
 
-**Integration tests** — `tests/integration/` — require Docker emulators (`pnpm run emulator`).
+**Integration tests** — `tests/integration/` — require Docker emulators (`pnpm run emulator`). Use `it.todo('…')` in unit tests for cases that require the real emulator.
 
 ---
 
-## Registering a New Route
+## Adding a new route
 
-1. Create `src/api/routes/{name}.ts` — export `{name}Router`
-2. Import and mount in `src/api/routes/index.ts`:
-   ```typescript
-   import { {name}Router } from './{name}'
-   router.use('/{name}', {name}Router)
-   ```
-3. Write unit tests in `tests/unit/routes/{name}.test.ts`
-4. Use the `/add-route` skill to scaffold the boilerplate
+Use the `/add-route` skill. The CQRS cascade typically produces:
+
+1. `api/schemas/<name>.ts` — Zod request DTO
+2. `api/dto/<name>.ts` — response DTO
+3. `api/mappers/<name>.ts` — request→command, result→response
+4. `application/commands/<name>.ts` or `application/queries/<name>.ts` — handler **class**
+5. `application/models/<name>.ts` — (if introducing a new read model)
+6. `api/routes/<name>.ts` — Router factory that instantiates handler classes
+7. `api/routes/index.ts` — mount new router
+8. (If new aggregate) domain entity/VOs/repository port + infra schema/mapper/repo impl + UoW extension
+
+Tests via `test-writer` agent — one `it(…)` per bullet in the governing phase of [docs/WORKFLOW-API-IMPLEMENTATION-PLAN.md](../docs/WORKFLOW-API-IMPLEMENTATION-PLAN.md).
 
 ---
 
 ## Firebase Admin SDK
 
-Only import from `infrastructure/config/firebaseAdmin` — never directly from `firebase-admin`:
+Only import from `infrastructure/config/firebase-admin` — never directly from `firebase-admin`:
 
 ```typescript
-import { adminDb, adminAuth, adminStorage } from '../../infrastructure/config/firebaseAdmin'
+import { adminDb, adminAuth, adminStorage, FieldValue, Timestamp } from '../../infrastructure/config/firebase-admin'
 ```
 
-The architecture test will fail if routes import `firebase-admin` directly.
+The architecture test fails if `api/routes/` imports `firebase-admin` directly.

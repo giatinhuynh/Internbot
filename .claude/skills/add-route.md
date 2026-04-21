@@ -1,128 +1,219 @@
 ---
-description: Add a new HTTP route to the Cloud Functions Express backend with auth middleware and unit tests. Use when adding a new API endpoint.
+description: Add a new HTTP route to the Cloud Functions Express backend with the full CQRS cascade (request DTO → application command/query → domain/infra → response DTO). Use when adding a new API endpoint.
 argument-hint: "[METHOD /path e.g. GET /users/:id]"
 ---
 
 # Skill: /add-route
 
-Add a new HTTP route to the Cloud Functions Express backend (`backend/` package).
+Add a new HTTP route to the `backend/` package using the codebase's Clean Architecture + CQRS + UoW conventions. Read [backend/CLAUDE.md](../../backend/CLAUDE.md) first — this skill scaffolds the pattern it defines.
+
+## Step 0 — Verify the route shape matches the API convention
+
+Check the proposed path against [docs/WORKFLOW-API-SPEC.md §"Actions as plural-noun sub-resources"](../../docs/WORKFLOW-API-SPEC.md). This project follows the GitHub-style reify-as-noun pattern — not Google `:verb` custom methods, not Stripe `/capture`-style verb paths.
+
+**Pass** if the path is one of:
+
+- **Standard REST verb on a resource** — `POST /internships`, `GET /opportunities/:id`, `PATCH /users/:id`
+- **Action reified as plural-noun sub-resource** — `POST /internships/:id/decisions`, `POST /opportunities/:id/verifications`, `POST /tickets/:id/replies`
+- **Singleton sub-resource for per-parent state** — `PUT /users/:id/semester-selection` (matches GitHub's `PUT /repos/:o/:r/subscription`)
+- **Collection-level state replacement** — `PUT /notifications` with `{ read: true }` (matches GitHub's bulk mark-read)
+
+**Stop and propose a rewrite** if the path contains:
+
+- A verb segment (`/archive`, `/submit`, `/cancel`, `/mark-read`)
+- A `:verb` custom method (`/users:export`)
+
+`/auth/*` endpoints are the one conventional exception.
 
 ## Step 1 — Gather requirements
 
 Ask the user:
 
-1. **Route path** (e.g., `/invoices`, `/users/:id/export`)
-2. **HTTP method(s)** — GET, POST, PUT, PATCH, DELETE
-3. **Auth required?** — all routes under `/api/` are protected by `authMiddleware` by default
-4. **What it does** — brief description of the business logic
-5. **Firestore collections involved**
+1. **Route path** and HTTP method
+2. **What it does** — use case name (Command or Query)
+3. **Governing phase** — which phase in [docs/WORKFLOW-API-IMPLEMENTATION-PLAN.md](../../docs/WORKFLOW-API-IMPLEMENTATION-PLAN.md)? The phase's `Success criteria` bullets become the mandatory test list.
+4. **Aggregates touched** — does this hit an existing aggregate (users, opportunities, internships, semesters, notifications, tickets) or a new one? A new aggregate requires domain entity + value objects + repository port + infra schema/mapper/repo impl.
 
 ## Step 2 — Files to create/update
 
-### Create `backend/src/api/routes/{route-name}.ts`
+For a standard route `METHOD /api/v1/<resource>[/:id[/<action>]]`, the CQRS cascade produces **up to 8 files** (fewer if aggregate already exists):
 
-```typescript
-import { Router, type Router as ExpressRouter } from 'express'
-import { z } from 'zod'
-import type { Request, Response, NextFunction } from 'express'
-import type { AuthenticatedRequest } from '../middleware/auth'
-import { ApiError } from '../errors'
-import { NotFoundError } from '../../domain/errors'
-import { adminDb } from '../../infrastructure/config/firebaseAdmin'
+### api/ layer (always new per route)
 
-const router: ExpressRouter = Router()
+1. **[`backend/src/api/schemas/<resource>.ts`](../../backend/src/api/schemas/)** — Zod request body schema. Example:
 
-const create{RouteName}Schema = z.object({
-  // define input shape here
-})
+   ```typescript
+   import { z } from 'zod'
 
-/**
- * GET /api/{route-name}
- * Description of what this does.
- */
-router.get('/', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { actor } = req as AuthenticatedRequest
-    // ... business logic using adminDb
-    res.json({ data: [] })
-  } catch (err) {
-    next(err)
-  }
-})
+   export const createFooRequestSchema = z.object({
+     name: z.string().min(1).max(200),
+   }).strict()
 
-/**
- * POST /api/{route-name}
- */
-router.post('/', async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const { actor } = req as AuthenticatedRequest
+   export type CreateFooRequest = z.infer<typeof createFooRequestSchema>
+   ```
 
-    const parsed = create{RouteName}Schema.safeParse(req.body)
-    if (!parsed.success) {
-      return next(new ApiError(400, 'Bad Request', parsed.error.errors[0]?.message ?? 'Invalid input'))
-    }
+2. **[`backend/src/api/dto/<resource>.ts`](../../backend/src/api/dto/)** — response DTO (ISO timestamps, no `firebaseUid` or persistence fields):
 
-    const ref = adminDb.collection('{route-name}').doc()
-    await ref.set({ ...parsed.data, uid: actor.uid, _schemaVersion: 1 })
+   ```typescript
+   export interface FooResponse {
+     id: string
+     name: string
+     createdAt: string  // ISO 8601 UTC
+   }
+   ```
 
-    res.status(201).json({ id: ref.id })
-  } catch (err) {
-    next(err)
-  }
-})
+3. **[`backend/src/api/mappers/<resource>.ts`](../../backend/src/api/mappers/)** — request DTO → command payload; application result → response DTO:
 
-export { router as {routeName}Router }
-```
+   ```typescript
+   import type { RequestActor } from '../../application/actor'
+   import type { FooResult } from '../../application/models/foo'
+   import type { CreateFooCommand } from '../../application/commands/createFoo'
 
-### Update `backend/src/api/routes/index.ts`
+   export function toCreateFooCommand(actor: RequestActor, body: CreateFooRequest): CreateFooCommand {
+     return { actor, name: body.name }
+   }
 
-```typescript
-import { {routeName}Router } from './{route-name}'
-router.use('/{route-name}', {routeName}Router)
-```
+   export function toFooResponse(result: FooResult): FooResponse {
+     return {
+       id: result.foo.id,
+       name: result.foo.name,
+       createdAt: result.foo.createdAt.toISOString(),
+     }
+   }
+   ```
 
-### Create `backend/tests/unit/routes/{route-name}.test.ts`
+4. **[`backend/src/api/routes/<resource>.ts`](../../backend/src/api/routes/)** — thin handler (validate → build command → dispatch → query for response body → serialize):
 
-```typescript
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import request from "supertest";
-import { createApp } from "../../../src/api/app";
-import { mockTokenVerifier, mockActor } from "../../setup";
+   ```typescript
+   import { Router, type Router as ExpressRouter } from 'express'
+   import type { Request, Response, NextFunction } from 'express'
+   import type { AuthenticatedRequest } from '../middleware/auth'
+   import { ApiError } from '../errors'
+   import { createFooRequestSchema } from '../schemas/foo'
+   import { handleCreateFoo } from '../../application/commands/createFoo'
+   import { handleGetFoo } from '../../application/queries/getFoo'
+   import { toCreateFooCommand, toFooResponse } from '../mappers/foo'
+   import type { UnitOfWork } from '../../application/unitOfWork'
 
-const app = createApp({ tokenVerifier: mockTokenVerifier });
+   const router: ExpressRouter = Router()
 
-describe("{RouteName} routes", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+   export function createFooRouter(deps: { uow: UnitOfWork }): ExpressRouter {
+     router.post('/', async (req: Request, res: Response, next: NextFunction) => {
+       try {
+         const parsed = createFooRequestSchema.safeParse(req.body)
+         if (!parsed.success) return next(new ApiError(400, 'Bad Request', parsed.error.issues[0]!.message))
 
-  describe("GET /api/{route-name}", () => {
-    it("returns 401 without a token", async () => {
-      vi.mocked(mockTokenVerifier.verify).mockRejectedValue(
-        new Error("invalid"),
-      );
-      const res = await request(app).get("/api/{route-name}");
-      expect(res.status).toBe(401);
-    });
+         const { actor } = req as AuthenticatedRequest
+         const cmd = toCreateFooCommand(actor, parsed.data)
+         const { id } = await handleCreateFoo(cmd, deps)
 
-    it("returns 200 for authenticated request", async () => {
-      vi.mocked(mockTokenVerifier.verify).mockResolvedValue(mockActor);
-      const res = await request(app)
-        .get("/api/{route-name}")
-        .set("Authorization", "Bearer fake-token");
-      expect(res.status).toBe(200);
-    });
-  });
-});
-```
+         const { record } = await handleGetFoo({ actor, targetId: id }, deps)
+         res.setHeader('Location', `/api/v1/foos/${id}`)
+         res.setHeader('ETag', record.etag)
+         res.status(201).json(toFooResponse(record))
+       } catch (err) {
+         next(err)
+       }
+     })
+
+     return router
+   }
+   ```
+
+### application/ layer (new per use case)
+
+5. **[`backend/src/application/commands/<name>.ts`](../../backend/src/application/commands/)** or **`application/queries/<name>.ts`** — handler:
+
+   ```typescript
+   import type { RequestActor } from '../actor'
+   import type { UnitOfWork } from '../unitOfWork'
+   import { ForbiddenError } from '../../domain/errors'
+
+   export interface CreateFooCommand {
+     actor: RequestActor
+     name: string
+   }
+
+   export interface CreateFooResult {
+     id: string
+   }
+
+   export interface CreateFooDeps {
+     uow: UnitOfWork
+   }
+
+   export async function handleCreateFoo(cmd: CreateFooCommand, deps: CreateFooDeps): Promise<CreateFooResult> {
+     if (cmd.actor.role !== 'coordinator') {
+       throw new ForbiddenError('Coordinator role required', 'role_restricted_action')
+     }
+     return deps.uow.execute(async (ctx) => {
+       const { id } = await ctx.foos.create({ name: cmd.name })
+       return { id }
+     })
+   }
+   ```
+
+6. **[`backend/src/application/models/<name>.ts`](../../backend/src/application/models/)** — application DTO, only if introducing a new read model:
+
+   ```typescript
+   import type { Foo } from '../../domain/entities/foo'
+
+   export interface FooResult {
+     foo: Foo
+     etag: string
+   }
+   ```
+
+### domain/ layer (only when adding a new aggregate)
+
+7. **Entity + value objects + repository port.** See the users example:
+   - [`backend/src/domain/entities/user.ts`](../../backend/src/domain/entities/user.ts)
+   - [`backend/src/domain/valueObjects/`](../../backend/src/domain/valueObjects/)
+   - [`backend/src/domain/repositories/userRepository.ts`](../../backend/src/domain/repositories/userRepository.ts)
+
+   Domain files use **pure TypeScript only** — no `zod`, no `firebase-admin`, no external libraries.
+
+### infrastructure/ layer (only when adding a new aggregate)
+
+8. **Storage schema + mapper + repository impl + UoW extension:**
+   - `backend/src/infrastructure/firestore/schemas/<name>.ts` — Zod shape (Timestamps)
+   - `backend/src/infrastructure/firestore/mappers/<name>.ts` — storage ↔ domain
+   - `backend/src/infrastructure/firestore/firestore<Name>Repository.ts` — transaction-scoped repo
+   - Extend `UnitOfWorkContext` in `backend/src/application/unitOfWork.ts` with the new repo
+   - Wire the new repo into `FirestoreUnitOfWork.execute` in `backend/src/infrastructure/firestore/firestoreUnitOfWork.ts`
+
+### Mount the route
+
+9. **[`backend/src/api/routes/index.ts`](../../backend/src/api/routes/index.ts)** — import and mount:
+
+   ```typescript
+   import { createFooRouter } from './foo'
+   router.use('/foos', createFooRouter(deps))
+   ```
+
+## Step 3 — Tests
+
+Use the `test-writer` subagent. Backend testing contract:
+
+- Build the app with `createApp({ verifyToken, resolvePlatformUser, uow })` from [`backend/src/api/app.ts`](../../backend/src/api/app.ts)
+- Import `mockVerifyToken`, `mockResolvePlatformUser`, `buildRequestActor`, `buildMockUow` from [`backend/tests/setup.ts`](../../backend/tests/setup.ts)
+- Configure auth per test: `vi.mocked(mockVerifyToken).mockResolvedValue(buildRequestActor({ role: 'student' }))`
+- Configure UoW per test: build a mock UoW whose `execute` callback receives a mock `ctx.foos` with `findById`, `create`, etc.
+- **Emit one `it(...)` per bullet** in the governing phase's `Success criteria` + `Bug-finding cases`. Name each test after the bullet so failures trace back to the plan line.
 
 ## Checklist
 
-- [ ] Router exported and mounted in `api/routes/index.ts`
-- [ ] Uses `(req as AuthenticatedRequest).actor` (not `.uid`)
-- [ ] `req.body` validated with Zod before use
+- [ ] Route path passes Step 0 convention check
+- [ ] Path verb and shape match the governing phase's `Scope` in the plan
+- [ ] `api/routes/<name>.ts` is thin — no business logic, delegates to application handlers
+- [ ] Route handler uses `(req as AuthenticatedRequest).actor` and passes it into command/query payloads
+- [ ] Request body validated with Zod from `api/schemas/` before use
+- [ ] Response body built via `api/mappers/` — no inline Timestamp → ISO conversions in the route
+- [ ] Command handlers return only `{ id }`; GETs use a query handler
+- [ ] Handler takes `deps: { uow, ... }` and runs all reads/writes through `uow.execute`
+- [ ] No `adminDb` / `firebase-admin` imports in `api/routes/` or `application/`
+- [ ] No `zod` imports in `domain/` or `application/`
 - [ ] Errors propagated via `next(err)` — never inline `res.status(500)`
-- [ ] Domain errors used where possible (`NotFoundError`, `ForbiddenError`) over raw `ApiError`
-- [ ] Firebase Admin imported from `infrastructure/config/firebaseAdmin` (never `firebase-admin` directly)
-- [ ] Documents include `_schemaVersion: 1` on creation
-- [ ] Unit test created with at least: 200/201 happy path, 401 without token
+- [ ] Domain errors preferred over raw `ApiError` where there's an equivalent
+- [ ] Documents include `_schemaVersion: 1` on creation (via the repository, not the route)
+- [ ] Unit test created with one `it(...)` per Success criteria / Bug-finding bullet of the governing phase

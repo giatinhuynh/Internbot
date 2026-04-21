@@ -1,9 +1,14 @@
 import { describe, it, expect } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../../src/api/app'
-import { mockTokenVerifier } from '../../setup'
+import { mockVerifyToken, mockPlatformClaimsService, buildMockUow } from '../../setup'
 
-const app = createApp({ tokenVerifier: mockTokenVerifier })
+const { uow } = buildMockUow()
+const app = createApp({
+  verifyToken: mockVerifyToken,
+  uow,
+  platformClaimsService: mockPlatformClaimsService,
+})
 
 describe('GET /api/health', () => {
   it('returns 200 with status ok', async () => {
@@ -14,7 +19,7 @@ describe('GET /api/health', () => {
   })
 
   it('returns 401 for protected routes without a token', async () => {
-    const res = await request(app).get('/api/unknown-protected-route')
+    const res = await request(app).get('/api/v1/users/me')
     expect(res.status).toBe(401)
   })
 
