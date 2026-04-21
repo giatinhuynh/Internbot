@@ -70,7 +70,13 @@ export async function clearDocs(): Promise<void> {
   const deletions: Promise<unknown>[] = []
   for (const [collection, ids] of trackedDocs.entries()) {
     for (const id of ids) {
-      deletions.push(db.collection(collection).doc(id).delete().catch(() => undefined))
+      deletions.push(
+        db
+          .collection(collection)
+          .doc(id)
+          .delete()
+          .catch(() => undefined)
+      )
     }
   }
   trackedDocs.clear()

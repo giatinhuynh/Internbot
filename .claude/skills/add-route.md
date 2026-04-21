@@ -214,13 +214,13 @@ For a standard route `METHOD /api/v1/<resource>[/:id[/<action>]]`, the CQRS casc
 
 ## Step 3 — Tests
 
-Use the `test-writer` subagent. Backend testing contract:
+Use the `test-writer` subagent. Every new route ships tests at all three applicable tiers per the pyramid in [docs/TESTING.md](../../docs/TESTING.md):
 
-- Build the app with `createApp({ verifyToken, resolvePlatformUser, uow })` from [`backend/src/api/app.ts`](../../backend/src/api/app.ts)
-- Import `mockVerifyToken`, `mockResolvePlatformUser`, `buildRequestActor`, `buildMockUow` from [`backend/tests/setup.ts`](../../backend/tests/setup.ts)
-- Configure auth per test: `vi.mocked(mockVerifyToken).mockResolvedValue(buildRequestActor({ role: 'student' }))`
-- Configure UoW per test: build a mock UoW whose `execute` callback receives a mock `ctx.foos` with `findById`, `create`, etc.
-- **Emit one `it(...)` per bullet** in the governing phase's `Success criteria` + `Bug-finding cases`. Name each test after the bullet so failures trace back to the plan line.
+- **Unit** (`backend/tests/unit/domain/**`) — only if the route introduces new domain classes, value objects, or rules. Pure TS, no mocks, no emulator.
+- **Integration** (`backend/tests/integration/application/**`) — CQRS handler against the real `FirestoreUnitOfWork` + real `FirebasePlatformClaimsService` against the Firebase emulators. Zero mocks. Uses helpers from [`backend/tests/setup.emulator.ts`](../../backend/tests/setup.emulator.ts): `initEmulator`, `trackDoc`, `clearDocs`, `ensureFirebaseUser`.
+- **Component** (`backend/tests/component/routes/**`) — full `createApp()` via `supertest` against the emulators with real Firebase ID tokens minted through `mintEmulatorIdToken`. Zero mocks. **One `it(...)` per bullet** in the governing phase's `Success criteria` + `Bug-finding cases`; name each test after the bullet so failures trace back to the plan line.
+
+Isolation rules are mandatory across all tiers — every test generates its own IDs via `crypto.randomUUID()`, tracks its own docs for cleanup, and runs safely in parallel. See [`.claude/agents/test-writer.md`](../agents/test-writer.md) for the full contract.
 
 ## Checklist
 

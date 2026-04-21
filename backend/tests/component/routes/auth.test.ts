@@ -19,7 +19,10 @@ import {
 import { adminAuth, adminDb } from '../../../src/infrastructure/config/firebase-admin'
 
 function buildFreshUid() {
-  return { firebaseUid: `fb_${randomUUID()}`, email: `${randomUUID().slice(0, 8)}@student.rmit.edu.au` }
+  return {
+    firebaseUid: `fb_${randomUUID()}`,
+    email: `${randomUUID().slice(0, 8)}@student.rmit.edu.au`,
+  }
 }
 
 describe('POST /api/v1/auth/sync — component', () => {

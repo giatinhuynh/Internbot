@@ -3,12 +3,44 @@ import { User } from '../../../../src/domain/entities/user'
 import { StudentProfile } from '../../../../src/domain/value-objects/student-profile'
 
 function buildStudent(id = 'usr_abc', profile?: StudentProfile): User {
-  const p = profile ?? new StudentProfile('s1234567', 'incomplete', undefined, undefined, undefined, undefined, undefined)
-  return new User(id, 'fb_uid', 's1@example.com', 'student', 'active', 'profile_pending', new Date('2026-04-01T00:00:00Z'), new Date('2026-04-01T00:00:00Z'), undefined, p)
+  const p =
+    profile ??
+    new StudentProfile(
+      's1234567',
+      'incomplete',
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined
+    )
+  return new User(
+    id,
+    'fb_uid',
+    's1@example.com',
+    'student',
+    'active',
+    'profile_pending',
+    new Date('2026-04-01T00:00:00Z'),
+    new Date('2026-04-01T00:00:00Z'),
+    undefined,
+    p
+  )
 }
 
 function buildCoordinator(id = 'usr_coord'): User {
-  return new User(id, 'fb_coord', 'c@example.com', 'coordinator', 'active', 'profile_complete', new Date('2026-04-01T00:00:00Z'), new Date('2026-04-01T00:00:00Z'), undefined, undefined)
+  return new User(
+    id,
+    'fb_coord',
+    'c@example.com',
+    'coordinator',
+    'active',
+    'profile_complete',
+    new Date('2026-04-01T00:00:00Z'),
+    new Date('2026-04-01T00:00:00Z'),
+    undefined,
+    undefined
+  )
 }
 
 describe('User', () => {
@@ -22,7 +54,18 @@ describe('User', () => {
     })
 
     it('returns false for a user with role student but no studentProfile', () => {
-      const odd = new User('usr_x', 'fb', 'x@x.com', 'student', 'active', 'profile_pending', new Date(), new Date(), undefined, undefined)
+      const odd = new User(
+        'usr_x',
+        'fb',
+        'x@x.com',
+        'student',
+        'active',
+        'profile_pending',
+        new Date(),
+        new Date(),
+        undefined,
+        undefined
+      )
       expect(odd.isStudent()).toBe(false)
     })
   })

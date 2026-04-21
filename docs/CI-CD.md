@@ -83,7 +83,7 @@ GitHub Secrets would only be for:
 | File                 | Triggers                        | Purpose                                                    |
 | -------------------- | ------------------------------- | ---------------------------------------------------------- |
 | `ci.yml`             | PR to main/develop              | Thin wrapper, calls `_ci.yml`                              |
-| `_ci.yml`            | workflow_call                   | Reusable: lint, typecheck, tests, gitleaks                 |
+| `_ci.yml`            | workflow_call                   | Reusable: lint & typecheck, build-backend, build-frontend, frontend tests, backend tests (all tiers + ≥80% coverage gate, against Firebase emulators), gitleaks |
 | `deploy-dev.yml`     | push to develop                 | Pipeline: CI → terraform apply dev → firebase deploy dev   |
 | `deploy-prod.yml`    | push to main                    | Pipeline: CI → terraform apply prod → firebase deploy prod |
 | `_deploy.yml`        | workflow_call                   | Reusable: build backend + `firebase deploy`                |

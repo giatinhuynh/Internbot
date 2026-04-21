@@ -17,7 +17,10 @@ async function seedStudent(): Promise<{ id: string; firebaseUid: string }> {
   const firebaseUid = `fb_${randomUUID()}`
   const email = `${randomUUID().slice(0, 8)}@student.rmit.edu.au`
   await ensureFirebaseUser(firebaseUid, email)
-  const sync = new SyncUserCommandHandler(new FirestoreUnitOfWork(), new FirebasePlatformClaimsService())
+  const sync = new SyncUserCommandHandler(
+    new FirestoreUnitOfWork(),
+    new FirebasePlatformClaimsService()
+  )
   const { id } = await sync.handle({
     actor: { firebaseUid, email, platformUser: null },
     studentNumber: `s${Math.floor(Math.random() * 1e9)}`,
@@ -46,7 +49,10 @@ describe('GetUserQueryHandler — integration', () => {
     const student = await seedStudent()
     const handler = new GetUserQueryHandler(new FirestoreUnitOfWork())
 
-    const result = await handler.handle({ actor: actorFor(student.id, 'student'), targetId: student.id })
+    const result = await handler.handle({
+      actor: actorFor(student.id, 'student'),
+      targetId: student.id,
+    })
 
     expect(result.record.user.id).toBe(student.id)
     expect(result.record.user.role).toBe('student')
@@ -77,13 +83,20 @@ describe('GetUserQueryHandler — integration', () => {
   it('throws NotFoundError when the user id does not exist', async () => {
     const handler = new GetUserQueryHandler(new FirestoreUnitOfWork())
     await expect(
-      handler.handle({ actor: actorFor('usr_ghost', 'coordinator'), targetId: `usr_${randomUUID()}` })
+      handler.handle({
+        actor: actorFor('usr_ghost', 'coordinator'),
+        targetId: `usr_${randomUUID()}`,
+      })
     ).rejects.toMatchObject({ name: 'NotFoundError' })
   })
 
   it('pre-sync actor (platformUser=null) is rejected with no_platform_user', async () => {
     const handler = new GetUserQueryHandler(new FirestoreUnitOfWork())
-    const preSync: RequestActor = { firebaseUid: `fb_${randomUUID()}`, email: 'x@y.z', platformUser: null }
+    const preSync: RequestActor = {
+      firebaseUid: `fb_${randomUUID()}`,
+      email: 'x@y.z',
+      platformUser: null,
+    }
 
     await expect(
       handler.handle({ actor: preSync, targetId: 'usr_whatever' })

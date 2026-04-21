@@ -1,15 +1,17 @@
 import { describe, it, expect } from 'vitest'
 import { AcademicInfo } from '../../../../src/domain/value-objects/academic-info'
 
-function buildAcademicInfo(overrides: Partial<{
-  programName: string
-  programLevel: 'undergraduate' | 'postgraduate'
-  unitsAttempted: number
-  creditUnitsEarned: number
-  gpa: number
-  currentStudyLoad: 'full_time' | 'part_time' | 'unknown'
-  confirmedAt: Date | undefined
-}> = {}): AcademicInfo {
+function buildAcademicInfo(
+  overrides: Partial<{
+    programName: string
+    programLevel: 'undergraduate' | 'postgraduate'
+    unitsAttempted: number
+    creditUnitsEarned: number
+    gpa: number
+    currentStudyLoad: 'full_time' | 'part_time' | 'unknown'
+    confirmedAt: Date | undefined
+  }> = {}
+): AcademicInfo {
   return new AcademicInfo(
     overrides.programName ?? 'Bachelor of Software Engineering',
     overrides.programLevel ?? 'undergraduate',

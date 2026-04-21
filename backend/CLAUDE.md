@@ -283,12 +283,12 @@ Only `infrastructure/firestore/` imports `firebase-admin` (through the re-export
 
 Canonical reference: [docs/TESTING.md](../docs/TESTING.md). Short version:
 
-| Tier | Folder | Emulator | Contents |
-| --- | --- | --- | --- |
-| Unit | `backend/tests/unit/domain/**` | No | Pure domain class / VO rule tests. Nothing else lives here. |
-| Integration | `backend/tests/integration/application/**` | **Yes** (`pnpm run emulator`) | CQRS handlers wired to a REAL `FirestoreUnitOfWork`. Verifies orchestration + resulting Firestore state. |
-| Component | `backend/tests/component/routes/**` | **Yes** | Full `createApp()` via `supertest`. One `it(...)` per `Success criteria` / `Bug-finding` bullet in the governing phase. |
-| Architecture | `backend/tests/architecture/**` | No | Dep-rule meta checks (`domain/` no zod, `application/` no firebase-admin, no `console.log`, etc.) |
+| Tier         | Folder                                     | Emulator                      | Contents                                                                                                                |
+| ------------ | ------------------------------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Unit         | `backend/tests/unit/domain/**`             | No                            | Pure domain class / VO rule tests. Nothing else lives here.                                                             |
+| Integration  | `backend/tests/integration/application/**` | **Yes** (`pnpm run emulator`) | CQRS handlers wired to a REAL `FirestoreUnitOfWork`. Verifies orchestration + resulting Firestore state.                |
+| Component    | `backend/tests/component/routes/**`        | **Yes**                       | Full `createApp()` via `supertest`. One `it(...)` per `Success criteria` / `Bug-finding` bullet in the governing phase. |
+| Architecture | `backend/tests/architecture/**`            | No                            | Dep-rule meta checks (`domain/` no zod, `application/` no firebase-admin, no `console.log`, etc.)                       |
 
 Isolation rules (mandatory):
 
@@ -304,7 +304,7 @@ pnpm --filter backend run test:unit          # fast, no emulator
 pnpm run emulator                            # docker compose up firebase-emulators
 pnpm --filter backend run test:integration   # hits localhost:8080
 pnpm --filter backend run test:component     # hits localhost:8080
-pnpm --filter backend run test:all           # unit + integration + component
+pnpm --filter backend run test               # all tiers (unit + integration + component)
 ```
 
 Unit test pattern — pure domain, no mocks, no emulator:
@@ -314,7 +314,9 @@ import { describe, it, expect } from 'vitest'
 import { StudentProfile } from '../../../src/domain/value-objects/student-profile'
 
 describe('StudentProfile', () => {
-  it('isComplete() returns false when academicInfo is missing', () => { /* ... */ })
+  it('isComplete() returns false when academicInfo is missing', () => {
+    /* ... */
+  })
 })
 ```
 
@@ -333,11 +335,12 @@ describe('SyncUserCommandHandler — integration', () => {
 
   it('first call creates a user doc', async () => {
     const uid = `fb_${randomUUID()}`
-    const handler = new SyncUserCommandHandler(
-      new FirestoreUnitOfWork(),
-      { set: vi.fn().mockResolvedValue(undefined) }
-    )
-    const { id, created } = await handler.handle({ /* ... */ })
+    const handler = new SyncUserCommandHandler(new FirestoreUnitOfWork(), {
+      set: vi.fn().mockResolvedValue(undefined),
+    })
+    const { id, created } = await handler.handle({
+      /* ... */
+    })
     trackDoc('users', id)
     expect(created).toBe(true)
   })
@@ -349,7 +352,13 @@ Component test pattern — HTTP + real emulator:
 ```typescript
 import request from 'supertest'
 import { createApp } from '../../../src/api/app'
-import { initEmulator, clearDocs, trackDoc, buildStubVerifyToken, buildSpyClaims } from '../../setup.emulator'
+import {
+  initEmulator,
+  clearDocs,
+  trackDoc,
+  buildStubVerifyToken,
+  buildSpyClaims,
+} from '../../setup.emulator'
 
 const app = createApp({
   verifyToken: buildStubVerifyToken({ firebaseUid, email, platformUser: null }),

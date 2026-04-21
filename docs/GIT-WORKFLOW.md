@@ -110,14 +110,16 @@ Real work doesn't always map one PR to one ticket. Four common overlap cases and
 
 Example: a backend phase PR that partially implements several frontend `US-*` stories.
 
-- **PR title**: use the primary ticket as `[IC-XX]` (the one the PR is *most* about — usually the backend phase Story itself).
+- **PR title**: use the primary ticket as `[IC-XX]` (the one the PR is _most_ about — usually the backend phase Story itself).
 - **PR body** — list all tickets in the `Jira` section:
   ```markdown
   ## Jira
-  - Closes IC-57         # primary — this PR fully delivers this ticket
-  - Refs IC-26, IC-27    # contributes partial work; these stay open
+
+  - Closes IC-57 # primary — this PR fully delivers this ticket
+  - Refs IC-26, IC-27 # contributes partial work; these stay open
   ```
 - **Commit message** — multiple trailers, one per line (Atlassian picks up all):
+
   ```
   feat(backend): implement Phase 1
 
@@ -144,6 +146,7 @@ Example: Phase 2 backend blocks Phase 2 frontend; or Phase 5 requires Phase 4 to
 - The PR body should call out the dependency in its `Jira` section:
   ```markdown
   ## Jira
+
   - Closes IC-58
   - Depends on IC-57 (merged)
   ```

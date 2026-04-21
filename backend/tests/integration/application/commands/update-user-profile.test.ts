@@ -28,7 +28,10 @@ async function seedStudent(): Promise<{ id: string; firebaseUid: string; student
   const email = `${randomUUID().slice(0, 8)}@student.rmit.edu.au`
   await ensureFirebaseUser(firebaseUid, email)
   const studentNumber = `s${Math.floor(Math.random() * 1e9)}`
-  const sync = new SyncUserCommandHandler(new FirestoreUnitOfWork(), new FirebasePlatformClaimsService())
+  const sync = new SyncUserCommandHandler(
+    new FirestoreUnitOfWork(),
+    new FirebasePlatformClaimsService()
+  )
   const { id } = await sync.handle({
     actor: { firebaseUid, email, platformUser: null },
     studentNumber,
@@ -61,7 +64,10 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
       patch: { programCode: 'BP096', academicInfo: completeAcademicInfo },
     })
 
-    const { record } = await read.handle({ actor: actorFor(student.id, 'coordinator'), targetId: student.id })
+    const { record } = await read.handle({
+      actor: actorFor(student.id, 'coordinator'),
+      targetId: student.id,
+    })
     expect(record.user.studentProfile?.profileStatus).toBe('complete')
     expect(record.user.studentProfile?.academicInfo?.confirmedAt).toBeInstanceOf(Date)
     expect(record.user.onboardingStage).toBe('profile_complete')
@@ -152,7 +158,10 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
       patch: { programCode: 'BP096' },
     })
 
-    const { record } = await read.handle({ actor: actorFor(student.id, 'coordinator'), targetId: student.id })
+    const { record } = await read.handle({
+      actor: actorFor(student.id, 'coordinator'),
+      targetId: student.id,
+    })
     expect(record.user.studentProfile?.profileStatus).toBe('incomplete')
     expect(record.user.studentProfile?.academicInfo?.confirmedAt).toBeUndefined()
   })
@@ -168,7 +177,10 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
       expectedETag: undefined,
       patch: { programCode: 'BP096', academicInfo: completeAcademicInfo },
     })
-    const first = await read.handle({ actor: actorFor(student.id, 'coordinator'), targetId: student.id })
+    const first = await read.handle({
+      actor: actorFor(student.id, 'coordinator'),
+      targetId: student.id,
+    })
     const firstConfirmedAt = first.record.user.studentProfile?.academicInfo?.confirmedAt
     expect(firstConfirmedAt).toBeInstanceOf(Date)
 
@@ -178,7 +190,10 @@ describe('UpdateUserProfileCommandHandler — integration', () => {
       expectedETag: undefined,
       patch: { academicInfo: { ...completeAcademicInfo, gpa: 3.4 } },
     })
-    const second = await read.handle({ actor: actorFor(student.id, 'coordinator'), targetId: student.id })
+    const second = await read.handle({
+      actor: actorFor(student.id, 'coordinator'),
+      targetId: student.id,
+    })
     const secondConfirmedAt = second.record.user.studentProfile?.academicInfo?.confirmedAt
     expect(secondConfirmedAt?.getTime()).toBe(firstConfirmedAt?.getTime())
   })

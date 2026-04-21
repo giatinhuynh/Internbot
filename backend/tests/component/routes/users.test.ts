@@ -71,7 +71,9 @@ describe('GET /api/v1/users/:id — component', () => {
     const app = createApp()
     const student = await syncStudent(app)
 
-    const res = await request(app).get('/api/v1/users/me').set('Authorization', `Bearer ${student.idToken}`)
+    const res = await request(app)
+      .get('/api/v1/users/me')
+      .set('Authorization', `Bearer ${student.idToken}`)
 
     expect(res.status).toBe(200)
     expect(res.body.id).toBe(student.id)

@@ -18,15 +18,17 @@ function buildCompleteAcademic(): AcademicInfo {
   )
 }
 
-function buildProfile(overrides: Partial<{
-  studentNumber: string
-  profileStatus: 'incomplete' | 'complete'
-  programCode: string | undefined
-  phone: string | undefined
-  academicInfo: AcademicInfo | undefined
-  semesterId: string | undefined
-  semesterSelectedAt: Date | undefined
-}> = {}): StudentProfile {
+function buildProfile(
+  overrides: Partial<{
+    studentNumber: string
+    profileStatus: 'incomplete' | 'complete'
+    programCode: string | undefined
+    phone: string | undefined
+    academicInfo: AcademicInfo | undefined
+    semesterId: string | undefined
+    semesterSelectedAt: Date | undefined
+  }> = {}
+): StudentProfile {
   return new StudentProfile(
     overrides.studentNumber ?? 's1234567',
     overrides.profileStatus ?? 'incomplete',
@@ -53,7 +55,19 @@ describe('StudentProfile', () => {
     })
 
     it('returns false when academicInfo is present but incomplete', () => {
-      const bad = new AcademicInfo('', 'undergraduate', 0, 0, 0, 'full_time', undefined, undefined, undefined, undefined, undefined)
+      const bad = new AcademicInfo(
+        '',
+        'undergraduate',
+        0,
+        0,
+        0,
+        'full_time',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined
+      )
       expect(buildProfile({ academicInfo: bad }).isComplete()).toBe(false)
     })
   })
@@ -105,7 +119,10 @@ describe('StudentProfile', () => {
   describe('withSemester()', () => {
     it('sets semesterId and semesterSelectedAt on first call', () => {
       const now = new Date('2026-03-01T00:00:00Z')
-      const next = buildProfile({ semesterId: undefined, semesterSelectedAt: undefined }).withSemester('sem_abc', now)
+      const next = buildProfile({
+        semesterId: undefined,
+        semesterSelectedAt: undefined,
+      }).withSemester('sem_abc', now)
       expect(next.semesterId).toBe('sem_abc')
       expect(next.semesterSelectedAt).toBe(now)
     })

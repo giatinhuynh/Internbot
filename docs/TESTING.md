@@ -17,13 +17,13 @@
 
 Backend work uses **four** levels (plus architecture meta-tests). Every phase's PR must include unit + integration + component coverage where applicable.
 
-| Level            | Folder                                | Emulator | Typical duration per test | What it covers |
-| ---------------- | ------------------------------------- | -------- | ------------------------- | -------------- |
-| **Unit**         | `backend/tests/unit/**`               | No       | < 10ms                    | Pure logic — domain classes & rules, application handlers with mocked UoW, mapper round-trips |
-| **Integration**  | `backend/tests/integration/**`        | Yes      | 50–200ms                  | Infrastructure bound to real Firestore — repo methods, UoW transactions, driver-error translation, index requirements |
-| **Component**    | `backend/tests/component/**`          | Yes      | 100–500ms                 | Full `createApp()` via `supertest` against Firestore + Firebase Auth emulators. Black-box HTTP contract — one test per spec `Success criteria` bullet |
-| **E2E**          | `e2e/**`                              | Live app | 1–5s                      | Playwright — UI + backend + emulator running together |
-| **Architecture** | `backend/tests/unit/architecture/**`  | No       | < 5ms                     | Dep-rule enforcement (`domain/` no zod, `application/` no firebase-admin, `api/routes/` no direct firebase-admin, no `console.log`, etc.) |
+| Level            | Folder                               | Emulator | Typical duration per test | What it covers                                                                                                                                        |
+| ---------------- | ------------------------------------ | -------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Unit**         | `backend/tests/unit/**`              | No       | < 10ms                    | Pure logic — domain classes & rules, application handlers with mocked UoW, mapper round-trips                                                         |
+| **Integration**  | `backend/tests/integration/**`       | Yes      | 50–200ms                  | Infrastructure bound to real Firestore — repo methods, UoW transactions, driver-error translation, index requirements                                 |
+| **Component**    | `backend/tests/component/**`         | Yes      | 100–500ms                 | Full `createApp()` via `supertest` against Firestore + Firebase Auth emulators. Black-box HTTP contract — one test per spec `Success criteria` bullet |
+| **E2E**          | `e2e/**`                             | Live app | 1–5s                      | Playwright — UI + backend + emulator running together                                                                                                 |
+| **Architecture** | `backend/tests/unit/architecture/**` | No       | < 5ms                     | Dep-rule enforcement (`domain/` no zod, `application/` no firebase-admin, `api/routes/` no direct firebase-admin, no `console.log`, etc.)             |
 
 ## Where each test goes
 
@@ -39,7 +39,7 @@ Pure TypeScript, no network, no emulator. Fast feedback loop.
 - `tests/unit/infrastructure/mappers/user.test.ts` — `mapStorageToUser` / `studentProfileToStorage` round-trips with synthetic `UserStorage` fixtures
 - `tests/unit/architecture/architecture.test.ts` — dep-rule meta-tests
 
-**Mocks in unit tests**: use `buildMockUow()` from `tests/setup.ts`. Never start the emulator from a unit test.
+**Mocks in unit tests**: use `buildMockUow()` from `tests/setup.unit.ts`. Never start the emulator from a unit test.
 
 ### Integration tests — `backend/tests/integration/`
 
@@ -70,12 +70,12 @@ Playwright, one layer up. Covers user journeys across multiple endpoints + UI na
 
 Every phase PR includes tests at each applicable level:
 
-| When the phase adds… | Minimum required |
-| --- | --- |
-| A domain class / VO / rule | Unit tests for the class and its methods |
-| A CQRS handler | Unit test with mocked UoW covering every authz branch + every success/failure return |
-| A repository method | Integration test against the emulator |
-| A route (the common case) | Component test per `Success criteria` + `Bug-finding` bullet |
+| When the phase adds…       | Minimum required                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------ |
+| A domain class / VO / rule | Unit tests for the class and its methods                                             |
+| A CQRS handler             | Unit test with mocked UoW covering every authz branch + every success/failure return |
+| A repository method        | Integration test against the emulator                                                |
+| A route (the common case)  | Component test per `Success criteria` + `Bug-finding` bullet                         |
 
 If a phase introduces a new aggregate, it ships new fixtures + integration tests for the full repo API.
 
@@ -115,7 +115,7 @@ Five jobs, all blocking merge (see `.github/workflows/_ci.yml`):
 
 ## Mocking Firebase in unit tests
 
-`backend/tests/setup.ts` stubs `infrastructure/config/firebase-admin` globally so the Admin SDK never initializes during unit tests. Unit tests use the injected mocks:
+`backend/tests/setup.unit.ts` stubs `infrastructure/config/firebase-admin` globally so the Admin SDK never initializes during unit tests. Unit tests use the injected mocks:
 
 ```typescript
 import { createApp } from '../../../src/api/app'

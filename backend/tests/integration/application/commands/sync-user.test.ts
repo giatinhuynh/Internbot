@@ -29,7 +29,10 @@ describe('SyncUserCommandHandler — integration', () => {
 
   it('first call creates a user doc with role=student, profileStatus=incomplete, and writes real Firebase custom claims', async () => {
     const actor = await buildFreshActor()
-    const handler = new SyncUserCommandHandler(new FirestoreUnitOfWork(), new FirebasePlatformClaimsService())
+    const handler = new SyncUserCommandHandler(
+      new FirestoreUnitOfWork(),
+      new FirebasePlatformClaimsService()
+    )
 
     const result = await handler.handle({
       actor,
@@ -53,7 +56,10 @@ describe('SyncUserCommandHandler — integration', () => {
 
   it('second call for the same firebaseUid returns created=false with the same id and updates displayName', async () => {
     const actor = await buildFreshActor()
-    const handler = new SyncUserCommandHandler(new FirestoreUnitOfWork(), new FirebasePlatformClaimsService())
+    const handler = new SyncUserCommandHandler(
+      new FirestoreUnitOfWork(),
+      new FirebasePlatformClaimsService()
+    )
 
     const first = await handler.handle({
       actor,
@@ -77,7 +83,10 @@ describe('SyncUserCommandHandler — integration', () => {
 
   it('first sync without studentNumber throws ValidationError with missing_required_field', async () => {
     const actor = await buildFreshActor()
-    const handler = new SyncUserCommandHandler(new FirestoreUnitOfWork(), new FirebasePlatformClaimsService())
+    const handler = new SyncUserCommandHandler(
+      new FirestoreUnitOfWork(),
+      new FirebasePlatformClaimsService()
+    )
 
     await expect(
       handler.handle({ actor, studentNumber: undefined, displayName: undefined })
