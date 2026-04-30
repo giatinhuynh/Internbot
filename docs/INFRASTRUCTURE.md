@@ -117,8 +117,12 @@ The hosting deploy workflow does not take Firebase web SDK values as inputs — 
 
 ```bash
 cd infrastructure
-APP_ID=$(gcloud --project=internbot-dev-ae3a3 \
-  firebase apps:list --json 2>/dev/null | jq -r '.[] | select(.platform=="WEB") | .appId' | head -n1)
+
+# `firebase apps:list` is a Firebase CLI command (not gcloud) and the
+# --json output is wrapped as { status, result: [...] }
+APP_ID=$(firebase --project=internbot-dev-ae3a3 apps:list WEB --json \
+  | jq -r '.result[0].appId')
+
 terraform import -var-file=envs/dev.tfvars \
   'module.web_app.google_firebase_web_app.default' \
   "projects/internbot-dev-ae3a3/webApps/${APP_ID}"

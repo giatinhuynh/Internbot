@@ -64,6 +64,9 @@ resource "google_secret_manager_secret" "firebase_web_config" {
 # appUrl are derived here so the workflow doesn't need to know them either;
 # they live alongside the SDK values for a single-fetch surface.
 locals {
+  # Keys here must match the `NEXT_PUBLIC_FIREBASE_*` set the frontend
+  # actually reads — kept symmetric with `_deploy-hosting.yml`. Add
+  # `measurementId` here only if/when Firebase Analytics is wired up.
   web_config_json = jsonencode({
     apiKey            = data.google_firebase_web_app_config.default.api_key
     authDomain        = data.google_firebase_web_app_config.default.auth_domain
@@ -71,7 +74,6 @@ locals {
     storageBucket     = var.storage_bucket
     messagingSenderId = data.google_firebase_web_app_config.default.messaging_sender_id
     appId             = google_firebase_web_app.default.app_id
-    measurementId     = data.google_firebase_web_app_config.default.measurement_id
     apiUrl            = "https://${var.hosting_site_id}.web.app"
     appUrl            = "https://${var.hosting_site_id}.web.app"
   })

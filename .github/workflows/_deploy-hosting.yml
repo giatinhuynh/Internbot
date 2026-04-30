@@ -78,7 +78,13 @@ jobs:
 
           # Validate up-front so a malformed secret fails the job here, not
           # halfway through the build with a confusing Next.js error.
-          echo "$config_json" | jq -e '.apiKey, .authDomain, .projectId, .storageBucket, .messagingSenderId, .appId, .apiUrl, .appUrl' >/dev/null
+          # `all(...)` is used over comma-form because `jq -e .a, .b` only
+          # reflects the exit status of the last value — a missing apiKey
+          # with a present appUrl would silently pass.
+          echo "$config_json" | jq -e '
+            [.apiKey, .authDomain, .projectId, .storageBucket, .messagingSenderId, .appId, .apiUrl, .appUrl]
+            | all(type == "string" and length > 0)
+          ' >/dev/null
 
           {
             echo "NEXT_PUBLIC_FIREBASE_API_KEY=$(echo "$config_json" | jq -r '.apiKey')"
