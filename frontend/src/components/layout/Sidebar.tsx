@@ -3,13 +3,21 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useRouter } from 'next/navigation'
-import { LayoutDashboard, FileText, Star, Wand2, Settings, HelpCircle, LogOut } from 'lucide-react'
+import {
+  LayoutDashboard,
+  FileText,
+  Calendar,
+  Wand2,
+  Settings,
+  HelpCircle,
+  LogOut,
+} from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 
 const navItems = [
   { href: '/dashboard', label: 'Overview', icon: LayoutDashboard },
   { href: '/applications', label: 'Applications', icon: FileText },
-  { href: '/shortlist', label: 'Shortlist', icon: Star },
+  { href: '/semesters', label: 'Semesters', icon: Calendar },
   { href: '/ai-advisor', label: 'AI Advisor', icon: Wand2 },
   { href: '/settings', label: 'Settings', icon: Settings },
 ]

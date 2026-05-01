@@ -1,30 +1,32 @@
 'use client'
 
-import { useAuth } from '@/hooks/useAuth'
+import { useRequireAuth } from '@/hooks/useRequireAuth'
+import { useUserProfile } from '@/features/profile/hooks/useUserProfile'
+import { StudentDashboard } from '@/features/dashboard/components/StudentDashboard'
+import { LoadingSpinner } from '@/components/shared/LoadingSpinner'
+import type { StudentUser } from '@/features/profile/types'
 
 export default function DashboardPage() {
-  const { user } = useAuth()
+  const { ready } = useRequireAuth()
+  const { user, loading, error } = useUserProfile()
 
-  return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Dashboard</h1>
-        <p className="mt-1 text-sm text-zinc-500">
-          Welcome back{user?.email ? `, ${user.email}` : ''}.
-        </p>
+  if (!ready || loading) {
+    return (
+      <div className="flex h-full flex-1 items-center justify-center">
+        <LoadingSpinner size="md" />
       </div>
+    )
+  }
 
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {(['Metric One', 'Metric Two', 'Metric Three'] as const).map((title) => (
-          <div
-            key={title}
-            className="rounded-lg border border-zinc-200 bg-white p-6 shadow-sm dark:border-zinc-800 dark:bg-zinc-900"
-          >
-            <p className="text-sm font-medium text-zinc-500">{title}</p>
-            <p className="mt-2 text-3xl font-bold">—</p>
-          </div>
-        ))}
+  if (error) {
+    return (
+      <div className="flex h-full flex-1 items-center justify-center">
+        <p className="text-sm text-red-600">{error}</p>
       </div>
-    </div>
-  )
+    )
+  }
+
+  if (!user || user.role !== 'student') return null
+
+  return <StudentDashboard user={user as StudentUser} />
 }
