@@ -219,7 +219,7 @@ _(append terse status notes here during implementation)_
 ## Phase 5 — Internships (student path)
 
 **Status:** implemented locally (unmerged)
-**PR:** —
+**PR:** https://github.com/giatinhuynh/Internbot/pull/50
 
 ### Scope
 
