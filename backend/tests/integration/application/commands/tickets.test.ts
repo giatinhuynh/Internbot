@@ -277,4 +277,127 @@ describe('Tickets — integration', () => {
       })
     ).rejects.toMatchObject({ reason: 'ticket_not_owner' })
   })
+
+  it('Reply rejects non-owner student with student_not_owner', async () => {
+    const ownerId = `usr_student_${randomUUID()}`
+    const otherId = `usr_student_${randomUUID()}`
+    await seedUser('student', ownerId)
+    await seedUser('student', otherId)
+    const ticketId = await createOpenTicket(ownerId)
+
+    await expect(
+      new PostTicketReplyCommandHandler(new FirestoreUnitOfWork(), firestoreIdGenerator).handle({
+        actor: actorFor('student', otherId),
+        ticketId,
+        text: 'snooping',
+      })
+    ).rejects.toMatchObject({ reason: 'student_not_owner' })
+  })
+
+  it('Transition rejects non-owner student with student_not_owner', async () => {
+    const ownerId = `usr_student_${randomUUID()}`
+    const otherId = `usr_student_${randomUUID()}`
+    await seedUser('student', ownerId)
+    await seedUser('student', otherId)
+    const ticketId = await createOpenTicket(ownerId)
+
+    await expect(
+      new TransitionTicketCommandHandler(new FirestoreUnitOfWork(), firestoreIdGenerator).handle({
+        actor: actorFor('student', otherId),
+        ticketId,
+        payload: { to: 'closed', comment: undefined },
+      })
+    ).rejects.toMatchObject({ reason: 'student_not_owner' })
+  })
+
+  it('List supports status filter and cursor pagination', async () => {
+    const studentId = `usr_student_${randomUUID()}`
+    const coordId = `usr_coord_${randomUUID()}`
+    await seedUser('student', studentId)
+    await seedUser('coordinator', coordId)
+    const t1 = await createOpenTicket(studentId)
+    const t2 = await createOpenTicket(studentId)
+    const t3 = await createOpenTicket(studentId)
+    await new TransitionTicketCommandHandler(
+      new FirestoreUnitOfWork(),
+      firestoreIdGenerator
+    ).handle({
+      actor: actorFor('coordinator', coordId),
+      ticketId: t1,
+      payload: { to: 'in_progress', comment: undefined },
+    })
+
+    const list = new ListTicketsQueryHandler(new FirestoreUnitOfWork())
+    const inProgress = await list.handle({
+      actor: actorFor('coordinator', coordId),
+      filter: { status: 'in_progress', limit: 50, sortDirection: 'desc', cursor: undefined },
+    })
+    const firstPage = await list.handle({
+      actor: actorFor('coordinator', coordId),
+      filter: { status: undefined, limit: 2, sortDirection: 'desc', cursor: undefined },
+    })
+    const secondPage = await list.handle({
+      actor: actorFor('coordinator', coordId),
+      filter: {
+        status: undefined,
+        limit: 2,
+        sortDirection: 'desc',
+        cursor: firstPage.cursor ?? undefined,
+      },
+    })
+
+    expect(inProgress.items.map((t) => t.id)).toEqual([t1])
+    expect(firstPage.items).toHaveLength(2)
+    expect(firstPage.cursor).not.toBeNull()
+    const seen = new Set([
+      ...firstPage.items.map((t) => t.id),
+      ...secondPage.items.map((t) => t.id),
+    ])
+    expect(seen).toEqual(new Set([t1, t2, t3]))
+  })
+
+  it('Handlers reject actors without a platformUser record', async () => {
+    const noUser = {
+      firebaseUid: `fb_${randomUUID()}`,
+      email: 'ghost@rmit.edu.au',
+      platformUser: undefined,
+    } as const
+
+    await expect(
+      new CreateTicketCommandHandler(new FirestoreUnitOfWork(), firestoreIdGenerator).handle({
+        actor: noUser,
+        payload: { subject: 's', body: 'b', category: undefined },
+      })
+    ).rejects.toMatchObject({ reason: 'no_platform_user' })
+
+    await expect(
+      new PostTicketReplyCommandHandler(new FirestoreUnitOfWork(), firestoreIdGenerator).handle({
+        actor: noUser,
+        ticketId: 'whatever',
+        text: 'hi',
+      })
+    ).rejects.toMatchObject({ reason: 'no_platform_user' })
+
+    await expect(
+      new TransitionTicketCommandHandler(new FirestoreUnitOfWork(), firestoreIdGenerator).handle({
+        actor: noUser,
+        ticketId: 'whatever',
+        payload: { to: 'closed', comment: undefined },
+      })
+    ).rejects.toMatchObject({ reason: 'no_platform_user' })
+
+    await expect(
+      new GetTicketQueryHandler(new FirestoreUnitOfWork()).handle({
+        actor: noUser,
+        ticketId: 'whatever',
+      })
+    ).rejects.toMatchObject({ reason: 'no_platform_user' })
+
+    await expect(
+      new ListTicketsQueryHandler(new FirestoreUnitOfWork()).handle({
+        actor: noUser,
+        filter: { status: undefined, limit: 50, sortDirection: 'desc', cursor: undefined },
+      })
+    ).rejects.toMatchObject({ reason: 'no_platform_user' })
+  })
 })
