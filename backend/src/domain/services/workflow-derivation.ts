@@ -12,9 +12,9 @@ import type {
  * semester, and their internship applications.
  *
  * `semester` is optional because `studentProfile.semesterId` may point at
- * a semester the caller didn't (or couldn't) load. Pass `undefined` and
- * the result reports `not_enrolled` even when a `semesterId` is set —
- * defensive degradation for read paths that don't need the window check.
+ * a semester that is unavailable. Passing `undefined` reports
+ * `not_enrolled` even when a `semesterId` is set, while still deriving the
+ * coarse step from the student's selected semester id.
  */
 export interface WorkflowState {
   currentWorkflowStep: CurrentWorkflowStep
@@ -37,10 +37,8 @@ export function deriveWorkflowState(
   if (profile.profileStatus !== 'complete') {
     return {
       currentWorkflowStep: 'profile',
-      // §9.2 starts at `no_semester` once profile is complete; while still
-      // incomplete the fine status is undefined per the spec table — we
-      // return `no_semester` as the safe pre-enrolment value because the
-      // wire schema requires a non-null string.
+      // The fine workflow vocabulary only starts once the profile is complete.
+      // Use the pre-enrolment value while the student is still in profile setup.
       internshipStatus: 'no_semester',
       semesterEnrolmentState: 'not_enrolled',
     }
