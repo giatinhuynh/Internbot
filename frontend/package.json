@@ -27,7 +27,7 @@
     "react-hook-form": "7.75.0",
     "sonner": "2.0.7",
     "tailwind-merge": "3.5.0",
-    "zod": "4.4.2"
+    "zod": "4.4.3"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "4.2.2",
