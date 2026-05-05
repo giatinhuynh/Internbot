@@ -364,4 +364,64 @@ describe('/api/v1/tickets — component', () => {
 
     expect(res.status).toBe(412)
   })
+
+  it('GET /:id with non-existent id returns 404', async () => {
+    const student = await makeStudent()
+
+    const res = await request(createApp())
+      .get(`/api/v1/tickets/tkt_${randomUUID()}`)
+      .set('Authorization', `Bearer ${student.idToken}`)
+
+    expect(res.status).toBe(404)
+  })
+
+  it('POST /tickets with a forbidden field (id) returns 400 immutable_field', async () => {
+    const student = await makeStudent()
+
+    const res = await postTicket(student.idToken, { id: 'tkt_injected' })
+
+    expect(res.status).toBe(400)
+    expect(res.body.error.reason).toBe('immutable_field')
+  })
+
+  it('POST /:id/replies with empty body returns 422 missing_required_field', async () => {
+    const student = await makeStudent()
+    await makeCoordinator()
+    const ticket = await postTicket(student.idToken)
+    trackDoc('tickets', ticket.body.id)
+
+    const res = await request(createApp())
+      .post(`/api/v1/tickets/${ticket.body.id}/replies`)
+      .set('Authorization', `Bearer ${student.idToken}`)
+      .send({})
+
+    expect(res.status).toBe(422)
+    expect(res.body.error.reason).toBe('missing_required_field')
+  })
+
+  it('POST /:id/transitions without `to` returns 400 invalid_body', async () => {
+    const student = await makeStudent()
+    const coord = await makeCoordinator()
+    const ticket = await postTicket(student.idToken)
+    trackDoc('tickets', ticket.body.id)
+
+    const res = await request(createApp())
+      .post(`/api/v1/tickets/${ticket.body.id}/transitions`)
+      .set('Authorization', `Bearer ${coord.idToken}`)
+      .send({})
+
+    expect(res.status).toBe(400)
+    expect(res.body.error.reason).toBe('invalid_body')
+  })
+
+  it('GET /tickets with malformed status query returns 400 invalid_query', async () => {
+    const student = await makeStudent()
+
+    const res = await request(createApp())
+      .get('/api/v1/tickets?status=garbage')
+      .set('Authorization', `Bearer ${student.idToken}`)
+
+    expect(res.status).toBe(400)
+    expect(res.body.error.reason).toBe('invalid_query')
+  })
 })
