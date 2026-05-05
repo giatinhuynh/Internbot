@@ -258,7 +258,7 @@ _(append terse status notes here during implementation)_
 ## Phase 6 — Coordinator decisions
 
 **Status:** implemented locally (unmerged)
-**PR:** —
+**PR:** https://github.com/giatinhuynh/Internbot/pull/51
 
 ### Scope
 
