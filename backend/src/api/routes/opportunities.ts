@@ -26,6 +26,7 @@ import { CreateOpportunityCommandHandler } from '../../application/commands/crea
 import { UpdateOpportunityCommandHandler } from '../../application/commands/update-opportunity'
 import { TransitionOpportunityCommandHandler } from '../../application/commands/transition-opportunity'
 import { VerifyOpportunityCommandHandler } from '../../application/commands/verify-opportunity'
+import { DeleteOpportunityAttachmentCommandHandler } from '../../application/commands/delete-opportunity-attachment'
 import { GetOpportunityQueryHandler } from '../../application/queries/get-opportunity'
 import { GetOpportunityAttachmentQueryHandler } from '../../application/queries/get-opportunity-attachment'
 import { ListOpportunitiesQueryHandler } from '../../application/queries/list-opportunities'
@@ -47,6 +48,10 @@ export function createOpportunitiesRouter(deps: OpportunitiesRouterDeps): Expres
   const updateOpportunity = new UpdateOpportunityCommandHandler(deps.uow)
   const transitionOpportunity = new TransitionOpportunityCommandHandler(deps.uow)
   const verifyOpportunity = new VerifyOpportunityCommandHandler(deps.uow, deps.idGenerator)
+  const deleteAttachment = new DeleteOpportunityAttachmentCommandHandler(
+    deps.uow,
+    deps.attachmentStorage
+  )
   const getOpportunity = new GetOpportunityQueryHandler(deps.uow)
   const getOpportunityAttachment = new GetOpportunityAttachmentQueryHandler(
     deps.uow,
@@ -101,6 +106,23 @@ export function createOpportunitiesRouter(deps: OpportunitiesRouterDeps): Expres
         })
         res.setHeader('Cache-Control', 'private, no-store')
         res.status(200).json(toOpportunityAttachmentDownloadResponse(result))
+      } catch (err) {
+        next(err)
+      }
+    }
+  )
+
+  router.delete(
+    '/:id/attachments/:attachmentId',
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const { actor } = req as AuthenticatedRequest
+        await deleteAttachment.handle({
+          actor,
+          opportunityId: paramId(req),
+          attachmentId: paramAttachmentId(req),
+        })
+        res.status(204).send()
       } catch (err) {
         next(err)
       }

@@ -30,6 +30,7 @@ import { UpdateInternshipCommandHandler } from '../../application/commands/updat
 import { SubmitInternshipOfferCommandHandler } from '../../application/commands/submit-internship-offer'
 import { AddInternshipCommentCommandHandler } from '../../application/commands/add-internship-comment'
 import { DecideInternshipOfferCommandHandler } from '../../application/commands/decide-internship-offer'
+import { DeleteInternshipAttachmentCommandHandler } from '../../application/commands/delete-internship-attachment'
 import { GetInternshipQueryHandler } from '../../application/queries/get-internship'
 import { GetInternshipAttachmentQueryHandler } from '../../application/queries/get-internship-attachment'
 import { ListInternshipsQueryHandler } from '../../application/queries/list-internships'
@@ -52,6 +53,10 @@ export function createInternshipsRouter(deps: InternshipsRouterDeps): ExpressRou
   const submitOffer = new SubmitInternshipOfferCommandHandler(deps.uow, deps.idGenerator)
   const addComment = new AddInternshipCommentCommandHandler(deps.uow, deps.idGenerator)
   const decideOffer = new DecideInternshipOfferCommandHandler(deps.uow, deps.idGenerator)
+  const deleteAttachment = new DeleteInternshipAttachmentCommandHandler(
+    deps.uow,
+    deps.attachmentStorage
+  )
   const getInternship = new GetInternshipQueryHandler(deps.uow)
   const getInternshipAttachment = new GetInternshipAttachmentQueryHandler(
     deps.uow,
@@ -106,6 +111,23 @@ export function createInternshipsRouter(deps: InternshipsRouterDeps): ExpressRou
         })
         res.setHeader('Cache-Control', 'private, no-store')
         res.status(200).json(toInternshipAttachmentDownloadResponse(result))
+      } catch (err) {
+        next(err)
+      }
+    }
+  )
+
+  router.delete(
+    '/:id/attachments/:attachmentId',
+    async (req: Request, res: Response, next: NextFunction) => {
+      try {
+        const { actor } = req as AuthenticatedRequest
+        await deleteAttachment.handle({
+          actor,
+          internshipId: paramId(req),
+          attachmentId: paramAttachmentId(req),
+        })
+        res.status(204).send()
       } catch (err) {
         next(err)
       }

@@ -36,6 +36,14 @@ export interface OpportunityRepository {
     attachmentId: string
   ): Promise<OpportunityAttachment | null>
   saveAttachmentFromStorage(opportunityId: string, attachment: Attachment): Promise<boolean>
+  /**
+   * Atomically removes an attachment subdoc and returns the snapshot needed
+   * to perform the follow-up GCS delete with `ifGenerationMatch`.
+   */
+  deleteAttachment(
+    opportunityId: string,
+    attachmentId: string
+  ): Promise<{ filePath: string; storageGeneration: string | undefined }>
   create(opportunity: Opportunity): Promise<void>
   save(opportunity: Opportunity): Promise<void>
 }

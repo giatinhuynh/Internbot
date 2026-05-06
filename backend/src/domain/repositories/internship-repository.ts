@@ -43,6 +43,17 @@ export interface InternshipRepository {
     userId: string,
     attachment: Attachment
   ): Promise<{ reflected: boolean }>
+  /**
+   * Atomically removes an attachment subdoc and returns the snapshot needed
+   * to perform the follow-up GCS delete with `ifGenerationMatch`. The caller
+   * must run this inside the same `uow.execute` block as the authorization
+   * read (e.g. `findById`) so the auth decision and the write share a single
+   * Firestore transaction.
+   */
+  deleteAttachment(
+    internshipId: string,
+    attachmentId: string
+  ): Promise<{ filePath: string; storageGeneration: string | undefined }>
   create(internship: Internship): Promise<void>
   save(internship: Internship): Promise<void>
   addActivity(internshipId: string, activity: InternshipActivity): Promise<void>

@@ -8,6 +8,13 @@ export interface SyncStorageAttachmentCommand {
   readonly filePath: string
   readonly contentType: string | undefined
   readonly finalizedAt: Date | undefined
+  /**
+   * GCS object generation from the OBJECT_FINALIZE event. Persisted on the
+   * Firestore attachment doc and used as `ifGenerationMatch` on later deletes
+   * to reject racing re-uploads. Optional only because some legacy event
+   * shapes / tests omit it; new uploads always populate it.
+   */
+  readonly generation: string | undefined
 }
 
 export interface SyncStorageAttachmentResult {
@@ -43,6 +50,7 @@ export class SyncStorageAttachmentCommandHandler {
       fileName: parsed.fileName,
       contentType: normalizeOptionalText(cmd.contentType),
       uploadedAt: cmd.finalizedAt ?? new Date(),
+      storageGeneration: cmd.generation,
     })
 
     if (parsed.kind === 'opportunity') {

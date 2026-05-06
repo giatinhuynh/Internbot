@@ -6,6 +6,7 @@ export interface AttachmentProps {
   readonly fileName: string | undefined
   readonly contentType: string | undefined
   readonly uploadedAt: Date
+  readonly storageGeneration: string | undefined
 }
 
 export class Attachment {
@@ -45,6 +46,10 @@ export class Attachment {
 
   get uploadedAt(): Date {
     return this.#props.uploadedAt
+  }
+
+  get storageGeneration(): string | undefined {
+    return this.#props.storageGeneration
   }
 }
 

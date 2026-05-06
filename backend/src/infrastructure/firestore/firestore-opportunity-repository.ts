@@ -55,6 +55,7 @@ const attachmentStorageSchema = z.object({
   fileName: z.string().optional(),
   contentType: z.string().optional(),
   uploadedAt: firestoreTimestamp,
+  storageGeneration: z.string().optional(),
   _schemaVersion: z.number().int().optional(),
 })
 
@@ -115,6 +116,7 @@ type AttachmentWrite = {
   filePath: string
   fileName?: string
   contentType?: string
+  storageGeneration?: string
   _schemaVersion: typeof ATTACHMENT_SCHEMA_VERSION
 }
 type AttachmentDoc = AttachmentWrite & { uploadedAt: Timestamp | ServerTimestamp }
@@ -359,6 +361,36 @@ export class FirestoreOpportunityRepository implements OpportunityRepository {
     )
   }
 
+  async deleteAttachment(
+    opportunityId: string,
+    attachmentId: string
+  ): Promise<{ filePath: string; storageGeneration: string | undefined }> {
+    return translateFirestoreErrors(
+      async () => {
+        const parentRef = adminDb.collection(COLLECTION).doc(opportunityId)
+        const attachmentRef = parentRef.collection('attachments').doc(attachmentId)
+        const [parent, attachment] = await Promise.all([
+          this.txn.get(parentRef),
+          this.txn.get(attachmentRef),
+        ])
+        if (!parent.exists) throw new NotFoundError('Opportunity', opportunityId)
+        if (!attachment.exists) throw new NotFoundError('Attachment', attachmentId)
+
+        const parsedAttachment = parseAttachment(attachment.id, attachment.data())
+        this.txn.delete(attachmentRef)
+        return {
+          filePath: parsedAttachment.filePath,
+          storageGeneration: parsedAttachment.storageGeneration,
+        }
+      },
+      {
+        op: 'opportunities.deleteAttachment',
+        resource: 'Opportunity',
+        id: `${opportunityId}/attachments/${attachmentId}`,
+      }
+    )
+  }
+
   async create(opportunity: Opportunity): Promise<void> {
     await translateFirestoreErrors(
       async () => {
@@ -453,6 +485,7 @@ function parseAttachment(id: string, raw: unknown): OpportunityAttachment {
     fileName: data.fileName,
     contentType: data.contentType,
     uploadedAt: data.uploadedAt.toDate(),
+    storageGeneration: data.storageGeneration,
   }
   return Attachment.rehydrate(props)
 }
@@ -462,6 +495,9 @@ function attachmentToPayload(attachment: Attachment): AttachmentDoc {
     filePath: attachment.filePath,
     ...(attachment.fileName !== undefined ? { fileName: attachment.fileName } : {}),
     ...(attachment.contentType !== undefined ? { contentType: attachment.contentType } : {}),
+    ...(attachment.storageGeneration !== undefined
+      ? { storageGeneration: attachment.storageGeneration }
+      : {}),
     uploadedAt: FsTimestamp.fromDate(attachment.uploadedAt),
     _schemaVersion: ATTACHMENT_SCHEMA_VERSION,
   }

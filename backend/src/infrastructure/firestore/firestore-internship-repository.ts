@@ -51,6 +51,7 @@ const attachmentStorageSchema = z.object({
   fileName: z.string().optional(),
   contentType: z.string().optional(),
   uploadedAt: firestoreTimestamp,
+  storageGeneration: z.string().optional(),
   _schemaVersion: z.number().int().optional(),
 })
 
@@ -108,6 +109,7 @@ type AttachmentWrite = {
   filePath: string
   fileName?: string
   contentType?: string
+  storageGeneration?: string
   _schemaVersion: typeof ATTACHMENT_SCHEMA_VERSION
 }
 type AttachmentDoc = AttachmentWrite & { uploadedAt: Timestamp | ServerTimestamp }
@@ -363,6 +365,35 @@ export class FirestoreInternshipRepository implements InternshipRepository {
     )
   }
 
+  async deleteAttachment(
+    internshipId: string,
+    attachmentId: string
+  ): Promise<{ filePath: string; storageGeneration: string | undefined }> {
+    return translateFirestoreErrors(
+      async () => {
+        const attachmentRef = adminDb
+          .collection(COLLECTION)
+          .doc(internshipId)
+          .collection('attachments')
+          .doc(attachmentId)
+        const snap = await this.txn.get(attachmentRef)
+        if (!snap.exists) throw new NotFoundError('Attachment', attachmentId)
+
+        const parsed = parseAttachment(snap.id, snap.data())
+        this.txn.delete(attachmentRef)
+        return {
+          filePath: parsed.filePath,
+          storageGeneration: parsed.storageGeneration,
+        }
+      },
+      {
+        op: 'internships.deleteAttachment',
+        resource: 'Internship',
+        id: `${internshipId}/attachments/${attachmentId}`,
+      }
+    )
+  }
+
   async create(internship: Internship): Promise<void> {
     await translateFirestoreErrors(
       async () => {
@@ -472,6 +503,7 @@ function parseAttachment(id: string, raw: unknown): InternshipAttachment {
     fileName: data.fileName,
     contentType: data.contentType,
     uploadedAt: data.uploadedAt.toDate(),
+    storageGeneration: data.storageGeneration,
   }
   return Attachment.rehydrate(props)
 }
@@ -481,6 +513,9 @@ function attachmentToPayload(attachment: Attachment): AttachmentDoc {
     filePath: attachment.filePath,
     ...(attachment.fileName !== undefined ? { fileName: attachment.fileName } : {}),
     ...(attachment.contentType !== undefined ? { contentType: attachment.contentType } : {}),
+    ...(attachment.storageGeneration !== undefined
+      ? { storageGeneration: attachment.storageGeneration }
+      : {}),
     uploadedAt: FsTimestamp.fromDate(attachment.uploadedAt),
     _schemaVersion: ATTACHMENT_SCHEMA_VERSION,
   }
