@@ -5,13 +5,13 @@ import { GetOpportunityAttachmentQueryHandler } from '../../../../src/applicatio
 import { SubmitInternshipOfferCommandHandler } from '../../../../src/application/commands/submit-internship-offer'
 import { DeleteInternshipAttachmentCommandHandler } from '../../../../src/application/commands/delete-internship-attachment'
 import { DeleteOpportunityAttachmentCommandHandler } from '../../../../src/application/commands/delete-opportunity-attachment'
-import type {
-  AttachmentStorage,
-  DeleteObjectOptions,
-} from '../../../../src/application/ports/attachment-storage'
+import type { AttachmentStorage } from '../../../../src/application/ports/attachment-storage'
 import type { RequestActor } from '../../../../src/application/actor'
 import { FirestoreUnitOfWork } from '../../../../src/infrastructure/firestore/firestore-unit-of-work'
 import { firestoreIdGenerator } from '../../../../src/infrastructure/firestore/firestore-id-generator'
+import { firestoreOpportunityQueryService } from '../../../../src/infrastructure/firestore/firestore-opportunity-query-service'
+import { firestoreUserQueryService } from '../../../../src/infrastructure/firestore/firestore-user-query-service'
+import { defaultAuthorizationService } from '../../../../src/infrastructure/authorization/default-authorization-service'
 import { adminDb, Timestamp } from '../../../../src/infrastructure/config/firebase-admin'
 import { User } from '../../../../src/domain/entities/user'
 import { UserIdentity } from '../../../../src/domain/value-objects/user-identity'
@@ -28,18 +28,13 @@ class FakeAttachmentStorage implements AttachmentStorage {
     return `https://storage.example.test/${encodeURIComponent(filePath)}?expires=${expiresAt.getTime()}`
   }
 
-  async deleteObject(filePath: string, options: DeleteObjectOptions = {}): Promise<void> {
+  async deleteObject(filePath: string): Promise<void> {
     if (this.shouldThrowPreconditionFailed) {
       // Simulate the GCS adapter swallowing 412 — record the attempt but
       // don't append to `deleted` so tests can assert no destructive action.
       return
     }
-    this.deleted.push({
-      filePath,
-      ...(options.ifGenerationMatch !== undefined
-        ? { ifGenerationMatch: options.ifGenerationMatch }
-        : {}),
-    })
+    this.deleted.push({ filePath })
   }
 }
 
@@ -57,7 +52,7 @@ function actorFor(
 async function seedStudent(userId: string, semesterId: string): Promise<void> {
   const now = new Date('2026-04-01T00:00:00Z')
   await new FirestoreUnitOfWork().execute(async (ctx) => {
-    await ctx.users.create(
+    await ctx.users.save(
       User.create({
         id: userId,
         version: 0,
@@ -157,12 +152,18 @@ async function listAttachmentPaths(
   parentCollection: 'opportunities' | 'internships',
   parentId: string
 ): Promise<string[]> {
+  // Soft-delete leaves tombstoned attachment docs in place with `deletedAt`
+  // set; the read-side filters them out, so this helper does the same to
+  // mirror what callers see.
   const snap = await adminDb
     .collection(parentCollection)
     .doc(parentId)
     .collection('attachments')
     .get()
-  return snap.docs.map((doc) => doc.data()['filePath'] as string).sort()
+  return snap.docs
+    .filter((doc) => doc.data()['deletedAt'] == null)
+    .map((doc) => doc.data()['filePath'] as string)
+    .sort()
 }
 
 describe('Attachments — integration', () => {
@@ -271,6 +272,7 @@ describe('Attachments — integration', () => {
 
     const submit = new SubmitInternshipOfferCommandHandler(
       new FirestoreUnitOfWork(),
+      defaultAuthorizationService,
       firestoreIdGenerator
     )
     const payload = {
@@ -311,7 +313,9 @@ describe('Attachments — integration', () => {
 
     const fixedNow = new Date('2026-04-05T00:00:00Z')
     const result = await new GetOpportunityAttachmentQueryHandler(
-      new FirestoreUnitOfWork(),
+      firestoreOpportunityQueryService,
+      firestoreUserQueryService,
+      defaultAuthorizationService,
       storage,
       { ttlMs: 5_000, now: () => fixedNow }
     ).handle({
@@ -330,7 +334,7 @@ describe('Attachments — integration', () => {
     expect(result.downloadUrl).toContain('expires=1775347205000')
   })
 
-  it('Owner can delete an applied-status internship attachment; backend stops returning it and GCS delete is issued with the captured generation', async () => {
+  it('Owner can delete an applied-status internship attachment; backend stops returning it (soft-delete tombstone, no GCS call from request path)', async () => {
     const storage = new FakeAttachmentStorage()
     const ownerId = `usr_owner_${randomUUID()}`
     const opportunityId = `opp_${randomUUID()}`
@@ -345,14 +349,17 @@ describe('Attachments — integration', () => {
       generation: '1700000000001000',
     })
 
-    await new DeleteInternshipAttachmentCommandHandler(new FirestoreUnitOfWork(), storage).handle({
+    await new DeleteInternshipAttachmentCommandHandler(
+      new FirestoreUnitOfWork(),
+      defaultAuthorizationService
+    ).handle({
       actor: actorFor('student', ownerId),
       internshipId,
       attachmentId: deterministicAttachmentId(filePath),
     })
 
     expect(await listAttachmentPaths('internships', internshipId)).toEqual([])
-    expect(storage.deleted).toEqual([{ filePath, ifGenerationMatch: '1700000000001000' }])
+    expect(storage.deleted).toEqual([])
   })
 
   it('Internship attachment delete from a non-owner student is rejected and the GCS object is left alone', async () => {
@@ -372,7 +379,10 @@ describe('Attachments — integration', () => {
     })
 
     await expect(
-      new DeleteInternshipAttachmentCommandHandler(new FirestoreUnitOfWork(), storage).handle({
+      new DeleteInternshipAttachmentCommandHandler(
+        new FirestoreUnitOfWork(),
+        defaultAuthorizationService
+      ).handle({
         actor: actorFor('student', intruderId),
         internshipId,
         attachmentId: deterministicAttachmentId(filePath),
@@ -403,7 +413,10 @@ describe('Attachments — integration', () => {
       .update({ status: 'offer_pending_review' })
 
     await expect(
-      new DeleteInternshipAttachmentCommandHandler(new FirestoreUnitOfWork(), storage).handle({
+      new DeleteInternshipAttachmentCommandHandler(
+        new FirestoreUnitOfWork(),
+        defaultAuthorizationService
+      ).handle({
         actor: actorFor('student', ownerId),
         internshipId,
         attachmentId: deterministicAttachmentId(filePath),
@@ -430,7 +443,10 @@ describe('Attachments — integration', () => {
     })
 
     storage.shouldThrowPreconditionFailed = true
-    await new DeleteInternshipAttachmentCommandHandler(new FirestoreUnitOfWork(), storage).handle({
+    await new DeleteInternshipAttachmentCommandHandler(
+      new FirestoreUnitOfWork(),
+      defaultAuthorizationService
+    ).handle({
       actor: actorFor('student', ownerId),
       internshipId,
       attachmentId: deterministicAttachmentId(filePath),
@@ -459,21 +475,29 @@ describe('Attachments — integration', () => {
     const attachmentId = deterministicAttachmentId(filePath)
 
     await expect(
-      new DeleteOpportunityAttachmentCommandHandler(new FirestoreUnitOfWork(), storage).handle({
+      new DeleteOpportunityAttachmentCommandHandler(
+        new FirestoreUnitOfWork(),
+        defaultAuthorizationService
+      ).handle({
         actor: actorFor('student', studentId),
         opportunityId,
         attachmentId,
       })
     ).rejects.toThrow(expect.objectContaining({ reason: 'role_restricted_action' }))
 
-    await new DeleteOpportunityAttachmentCommandHandler(new FirestoreUnitOfWork(), storage).handle({
+    await new DeleteOpportunityAttachmentCommandHandler(
+      new FirestoreUnitOfWork(),
+      defaultAuthorizationService
+    ).handle({
       actor: actorFor('coordinator', coordinatorId),
       opportunityId,
       attachmentId,
     })
 
     expect(await listAttachmentPaths('opportunities', opportunityId)).toEqual([])
-    expect(storage.deleted).toEqual([{ filePath, ifGenerationMatch: '1700000000005000' }])
+    // Soft-delete tombstones the Firestore subdoc; GCS hard-delete is the
+    // job of a future outbox-driven worker, not the request path.
+    expect(storage.deleted).toEqual([])
   })
 
   it('Deleting a missing internship attachment returns a 404 NotFoundError without touching GCS', async () => {
@@ -485,7 +509,10 @@ describe('Attachments — integration', () => {
     await seedInternship(internshipId, ownerId, opportunityId)
 
     await expect(
-      new DeleteInternshipAttachmentCommandHandler(new FirestoreUnitOfWork(), storage).handle({
+      new DeleteInternshipAttachmentCommandHandler(
+        new FirestoreUnitOfWork(),
+        defaultAuthorizationService
+      ).handle({
         actor: actorFor('student', ownerId),
         internshipId,
         attachmentId: 'att_missing',

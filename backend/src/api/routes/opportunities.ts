@@ -33,32 +33,53 @@ import { ListOpportunitiesQueryHandler } from '../../application/queries/list-op
 import type { UnitOfWork } from '../../application/ports/unit-of-work'
 import type { IdGenerator } from '../../application/ports/id-generator'
 import type { AttachmentStorage } from '../../application/ports/attachment-storage'
+import type { AuthorizationService } from '../../application/ports/authorization-service'
+import type { UserQueryService } from '../../application/ports/queries/user-query-service'
+import type { OpportunityQueryService } from '../../application/ports/queries/opportunity-query-service'
 import { clampLimit } from '../utils/pagination'
 
 export interface OpportunitiesRouterDeps {
   uow: UnitOfWork
   idGenerator: IdGenerator
   attachmentStorage: AttachmentStorage
+  authz: AuthorizationService
+  userQueries: UserQueryService
+  opportunityQueries: OpportunityQueryService
   attachmentDownloadTtlMs?: number
 }
 
 export function createOpportunitiesRouter(deps: OpportunitiesRouterDeps): ExpressRouter {
   const router: ExpressRouter = Router()
-  const createOpportunity = new CreateOpportunityCommandHandler(deps.uow, deps.idGenerator)
-  const updateOpportunity = new UpdateOpportunityCommandHandler(deps.uow)
-  const transitionOpportunity = new TransitionOpportunityCommandHandler(deps.uow)
-  const verifyOpportunity = new VerifyOpportunityCommandHandler(deps.uow, deps.idGenerator)
-  const deleteAttachment = new DeleteOpportunityAttachmentCommandHandler(
+  const createOpportunity = new CreateOpportunityCommandHandler(
     deps.uow,
-    deps.attachmentStorage
+    deps.authz,
+    deps.idGenerator
   )
-  const getOpportunity = new GetOpportunityQueryHandler(deps.uow)
-  const getOpportunityAttachment = new GetOpportunityAttachmentQueryHandler(
+  const updateOpportunity = new UpdateOpportunityCommandHandler(deps.uow, deps.authz)
+  const transitionOpportunity = new TransitionOpportunityCommandHandler(deps.uow, deps.authz)
+  const verifyOpportunity = new VerifyOpportunityCommandHandler(
     deps.uow,
+    deps.authz,
+    deps.idGenerator
+  )
+  const deleteAttachment = new DeleteOpportunityAttachmentCommandHandler(deps.uow, deps.authz)
+  const getOpportunity = new GetOpportunityQueryHandler(
+    deps.opportunityQueries,
+    deps.userQueries,
+    deps.authz
+  )
+  const getOpportunityAttachment = new GetOpportunityAttachmentQueryHandler(
+    deps.opportunityQueries,
+    deps.userQueries,
+    deps.authz,
     deps.attachmentStorage,
     { ttlMs: deps.attachmentDownloadTtlMs }
   )
-  const listOpportunities = new ListOpportunitiesQueryHandler(deps.uow)
+  const listOpportunities = new ListOpportunitiesQueryHandler(
+    deps.opportunityQueries,
+    deps.userQueries,
+    deps.authz
+  )
 
   router.get('/', async (req: Request, res: Response, next: NextFunction) => {
     try {

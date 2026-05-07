@@ -1,14 +1,11 @@
-export interface DeleteObjectOptions {
-  /**
-   * GCS object generation captured when the attachment was registered.
-   * Passed through as `ifGenerationMatch` so the delete is rejected (412)
-   * if the object was overwritten between metadata-delete and blob-delete.
-   * Closes the dual-write race against a concurrent re-upload.
-   */
-  readonly ifGenerationMatch?: string
-}
-
 export interface AttachmentStorage {
   createReadUrl(filePath: string, expiresAt: Date): Promise<string>
-  deleteObject(filePath: string, options?: DeleteObjectOptions): Promise<void>
+  /**
+   * Hard-delete a Cloud Storage object. The request path does not call this
+   * directly — soft-delete inverts that responsibility onto a future outbox
+   * worker that will delete with `ifGenerationMatch` against the captured
+   * `storageGeneration`. The trigger that absorbs invalid uploads still uses
+   * this method, hence the unconditional signature.
+   */
+  deleteObject(filePath: string): Promise<void>
 }

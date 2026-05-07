@@ -1,7 +1,7 @@
 import type { RequestActor } from '../actor'
-import type { AttachmentStorage } from '../ports/attachment-storage'
 import type { UnitOfWork } from '../ports/unit-of-work'
-import { ForbiddenError, NotFoundError } from '../../domain/errors'
+import type { AuthorizationService } from '../ports/authorization-service'
+import { NotFoundError } from '../../domain/errors'
 
 export interface DeleteOpportunityAttachmentCommand {
   readonly actor: RequestActor
@@ -9,33 +9,26 @@ export interface DeleteOpportunityAttachmentCommand {
   readonly attachmentId: string
 }
 
+/**
+ * Soft-deletes an opportunity attachment via the aggregate root. The row
+ * stays with a `deletedAt`/`deletedByUserId` tombstone; a future outbox
+ * worker hard-deletes the GCS object out-of-band.
+ */
 export class DeleteOpportunityAttachmentCommandHandler {
   constructor(
     private readonly uow: UnitOfWork,
-    private readonly attachmentStorage: AttachmentStorage
+    private readonly authz: AuthorizationService
   ) {}
 
   async handle(cmd: DeleteOpportunityAttachmentCommand): Promise<void> {
-    const platformUser = cmd.actor.platformUser
-    if (!platformUser) {
-      throw new ForbiddenError('Caller has no platform user record.', 'no_platform_user')
-    }
-    if (platformUser.role !== 'coordinator') {
-      throw new ForbiddenError(
-        'Only coordinators may delete opportunity attachments',
-        'role_restricted_action'
-      )
-    }
+    const platformUser = this.authz.requireRole(cmd.actor, 'coordinator')
 
-    const { filePath, storageGeneration } = await this.uow.execute(async (ctx) => {
+    await this.uow.execute(async (ctx) => {
       const opportunity = await ctx.opportunities.findById(cmd.opportunityId)
       if (!opportunity) throw new NotFoundError('Opportunity', cmd.opportunityId)
-      return ctx.opportunities.deleteAttachment(cmd.opportunityId, cmd.attachmentId)
-    })
 
-    await this.attachmentStorage.deleteObject(
-      filePath,
-      storageGeneration !== undefined ? { ifGenerationMatch: storageGeneration } : undefined
-    )
+      opportunity.softDeleteAttachment(cmd.attachmentId, platformUser.id, new Date())
+      await ctx.opportunities.save(opportunity)
+    })
   }
 }
