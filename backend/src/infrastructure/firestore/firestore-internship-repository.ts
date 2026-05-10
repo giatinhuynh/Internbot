@@ -307,12 +307,20 @@ export class FirestoreInternshipRepository implements InternshipRepository {
         this.txn.create(ref, doc)
         this.txn.create(sentinelRef, sentinel)
 
-        const activity = internship.pendingActivity
-        if (activity) {
-          this.txn.set(ref.collection('activity').doc(activity.id), {
-            ...activityToPayload(activity),
-            createdAt: FieldValue.serverTimestamp(),
-          } satisfies InternshipActivityDoc)
+        for (const event of internship.pendingEvents) {
+          if (
+            event.kind === 'internship_applied' ||
+            event.kind === 'internship_offer_edited' ||
+            event.kind === 'internship_offer_submitted' ||
+            event.kind === 'internship_decided' ||
+            event.kind === 'internship_commented'
+          ) {
+            const activity = event.activity
+            this.txn.set(ref.collection('activity').doc(activity.id), {
+              ...activityToPayload(activity),
+              createdAt: FieldValue.serverTimestamp(),
+            } satisfies InternshipActivityDoc)
+          }
         }
       },
       {
@@ -336,10 +344,10 @@ export class FirestoreInternshipRepository implements InternshipRepository {
           throw new PreconditionFailedError('Resource version does not match')
         }
 
-        // Parent-mutation saves rotate version + write the full update doc.
-        // Comment-only saves (pendingActivity set without hasParentMutation)
-        // append the activity row without touching parent state, matching
-        // the historical `addActivity` ETag-stable semantics.
+        // Parent-mutation events rotate version + write the full update doc.
+        // Activity-only (comment) and subdoc-only (attachment_added) events
+        // skip the parent update, matching the historical "comments don't
+        // break OCC" + storage-trigger semantics.
         if (internship.hasParentMutation) {
           const update: InternshipUpdateDoc = {
             ...internshipToUpdatePayload(internship, stored + 1),
@@ -348,24 +356,34 @@ export class FirestoreInternshipRepository implements InternshipRepository {
           this.txn.update(ref, update)
         }
 
-        const activity = internship.pendingActivity
-        if (activity) {
-          this.txn.set(ref.collection('activity').doc(activity.id), {
-            ...activityToPayload(activity),
-            createdAt: FieldValue.serverTimestamp(),
-          } satisfies InternshipActivityDoc)
-        }
-
-        for (const added of internship.pendingAttachmentAdds) {
-          this.txn.set(ref.collection('attachments').doc(added.id), attachmentToPayload(added))
-        }
-
-        for (const tombstone of internship.pendingAttachmentSoftDeletes) {
-          const attachmentRef = ref.collection('attachments').doc(tombstone.attachmentId)
-          this.txn.update(attachmentRef, {
-            deletedAt: FsTimestamp.fromDate(tombstone.deletedAt),
-            deletedByUserId: tombstone.deletedByUserId,
-          } satisfies AttachmentSoftDeleteUpdate)
+        for (const event of internship.pendingEvents) {
+          switch (event.kind) {
+            case 'internship_applied':
+            case 'internship_offer_edited':
+            case 'internship_offer_submitted':
+            case 'internship_decided':
+            case 'internship_commented': {
+              const activity = event.activity
+              this.txn.set(ref.collection('activity').doc(activity.id), {
+                ...activityToPayload(activity),
+                createdAt: FieldValue.serverTimestamp(),
+              } satisfies InternshipActivityDoc)
+              break
+            }
+            case 'internship_attachment_added': {
+              const added = event.attachment
+              this.txn.set(ref.collection('attachments').doc(added.id), attachmentToPayload(added))
+              break
+            }
+            case 'internship_attachment_soft_deleted': {
+              const attachmentRef = ref.collection('attachments').doc(event.attachmentId)
+              this.txn.update(attachmentRef, {
+                deletedAt: FsTimestamp.fromDate(event.occurredAt),
+                deletedByUserId: event.deletedByUserId,
+              } satisfies AttachmentSoftDeleteUpdate)
+              break
+            }
+          }
         }
       },
       { op: 'internships.save', resource: 'Internship', id: internship.id }

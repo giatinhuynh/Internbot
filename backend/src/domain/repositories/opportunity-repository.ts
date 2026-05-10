@@ -8,9 +8,10 @@ import type { Opportunity } from '../entities/opportunity'
  *     self-contained.
  *   - `save`     — upsert: when `aggregate.version === 0` the impl performs
  *     the first-write path; otherwise it enforces optimistic concurrency.
- *     Drains pending sub-entity mutations (`pendingTransition`,
- *     `pendingVerification`, `pendingAttachmentAdds`,
- *     `pendingAttachmentSoftDeletes`) atomically.
+ *     Drains `pendingEvents` (`OpportunityTransitioned`,
+ *     `OpportunityVerified`, `OpportunityAttachmentAdded`,
+ *     `OpportunityAttachmentSoftDeleted`) and writes each event's
+ *     persistence atomically.
  *   - `delete`   — hard-delete escape hatch for ops/migrations. Routine
  *     "delete attachment" flows are soft-delete via the aggregate root.
  *

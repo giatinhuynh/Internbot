@@ -313,19 +313,23 @@ export class FirestoreOpportunityRepository implements OpportunityRepository {
         }
 
         const writeAttachmentMutations = (): void => {
-          for (const added of opportunity.pendingAttachmentAdds) {
-            this.txn.set(ref.collection('attachments').doc(added.id), attachmentToPayload(added))
-          }
-          for (const tombstone of opportunity.pendingAttachmentSoftDeletes) {
-            this.txn.update(ref.collection('attachments').doc(tombstone.attachmentId), {
-              deletedAt: FsTimestamp.fromDate(tombstone.deletedAt),
-              deletedByUserId: tombstone.deletedByUserId,
-            } satisfies AttachmentSoftDeleteUpdate)
+          for (const event of opportunity.pendingEvents) {
+            if (event.kind === 'opportunity_attachment_added') {
+              const added = event.attachment
+              this.txn.set(ref.collection('attachments').doc(added.id), attachmentToPayload(added))
+            } else if (event.kind === 'opportunity_attachment_soft_deleted') {
+              this.txn.update(ref.collection('attachments').doc(event.attachmentId), {
+                deletedAt: FsTimestamp.fromDate(event.occurredAt),
+                deletedByUserId: event.deletedByUserId,
+              } satisfies AttachmentSoftDeleteUpdate)
+            }
           }
         }
 
-        const transition = opportunity.pendingTransition
-        if (transition) {
+        const transitionEvent = opportunity.pendingEvents.find(
+          (e) => e.kind === 'opportunity_transitioned'
+        )
+        if (transitionEvent) {
           const update: OpportunityTransitionDoc = {
             status: opportunity.status,
             version: stored + 1,
@@ -333,7 +337,7 @@ export class FirestoreOpportunityRepository implements OpportunityRepository {
           }
           this.txn.update(ref, update)
           const activityDoc: OpportunityActivityDoc = {
-            ...transitionToActivityPayload(transition),
+            ...transitionToActivityPayload(transitionEvent.transition),
             createdAt: FieldValue.serverTimestamp(),
           }
           this.txn.set(ref.collection('activity').doc(), activityDoc)
@@ -341,8 +345,10 @@ export class FirestoreOpportunityRepository implements OpportunityRepository {
           return
         }
 
-        const verification = opportunity.pendingVerification
-        if (verification) {
+        const verificationEvent = opportunity.pendingEvents.find(
+          (e) => e.kind === 'opportunity_verified'
+        )
+        if (verificationEvent) {
           const update: OpportunityVerificationDoc = {
             status: opportunity.status,
             verifiedByUserId: opportunity.verifiedByUserId!,
@@ -352,7 +358,7 @@ export class FirestoreOpportunityRepository implements OpportunityRepository {
           }
           this.txn.update(ref, update)
           const activityDoc: OpportunityActivityDoc = {
-            ...verificationToActivityPayload(verification),
+            ...verificationToActivityPayload(verificationEvent.verification),
             createdAt: FieldValue.serverTimestamp(),
           }
           this.txn.set(ref.collection('activity').doc(), activityDoc)
