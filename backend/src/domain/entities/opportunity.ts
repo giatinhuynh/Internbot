@@ -12,7 +12,7 @@ import { ConflictError, NotFoundError, ValidationError } from '../errors'
 import type { OpportunityDomainEvent } from '../events/opportunity-events'
 import {
   OpportunityAttachmentAdded,
-  OpportunityAttachmentSoftDeleted,
+  OpportunityAttachmentRemoved,
   OpportunityTransitioned,
   OpportunityVerified,
 } from '../events/opportunity-events'
@@ -130,27 +130,22 @@ export class Opportunity {
   get attachments(): readonly Attachment[] {
     return this.#attachments
   }
-  /** Visible attachments — excludes soft-deleted entries. */
-  get activeAttachments(): readonly Attachment[] {
-    return this.#attachments.filter((a) => !a.isDeleted)
-  }
 
   /**
-   * Soft-deletes an opportunity attachment. Coordinator-only — the handler
-   * enforces role; the aggregate enforces existence and the not-already-deleted
-   * invariant. Storage row stays for the outbox worker to GC.
+   * Hard-deletes an opportunity attachment. Coordinator-only — the handler
+   * enforces role; the aggregate enforces existence. The repo removes the
+   * Firestore subdoc and writes an `attachmentPurgeQueue` outbox row inside
+   * the same txn for the worker to GC the GCS object.
    */
-  softDeleteAttachment(attachmentId: string, deletedByUserId: string, now: Date): void {
+  removeAttachment(attachmentId: string, removedByUserId: string, now: Date): void {
     const index = this.#attachments.findIndex((a) => a.id === attachmentId)
     const existing = index >= 0 ? this.#attachments[index] : undefined
-    if (!existing || existing.isDeleted) {
+    if (!existing) {
       throw new NotFoundError('Attachment', attachmentId)
     }
 
-    this.#attachments[index] = existing.markDeleted(deletedByUserId, now)
-    this.#pendingEvents.push(
-      new OpportunityAttachmentSoftDeleted(attachmentId, deletedByUserId, now)
-    )
+    this.#attachments.splice(index, 1)
+    this.#pendingEvents.push(new OpportunityAttachmentRemoved(existing, removedByUserId, now))
   }
 
   /**

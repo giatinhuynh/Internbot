@@ -81,20 +81,21 @@ export class InternshipAttachmentAdded implements DomainEvent {
 }
 
 /**
- * Student soft-deleted one of their attachments. Tombstones the subdoc AND
- * rotates the parent ETag (the visible attachment list changed; clients
- * holding stale ETags should refresh).
+ * Student hard-deleted one of their attachments. The subdoc is removed
+ * inside the txn; the same txn also writes an `attachmentPurgeQueue` row a
+ * worker drains to delete the GCS object. Rotates the parent ETag (the
+ * visible attachment list changed).
  */
-export class InternshipAttachmentSoftDeleted implements DomainEvent {
-  readonly kind = 'internship_attachment_soft_deleted' as const
+export class InternshipAttachmentRemoved implements DomainEvent {
+  readonly kind = 'internship_attachment_removed' as const
   readonly occurredAt: Date
-  readonly attachmentId: string
-  readonly deletedByUserId: string
+  readonly attachment: Attachment
+  readonly removedByUserId: string
 
-  constructor(attachmentId: string, deletedByUserId: string, deletedAt: Date) {
-    this.attachmentId = attachmentId
-    this.deletedByUserId = deletedByUserId
-    this.occurredAt = deletedAt
+  constructor(attachment: Attachment, removedByUserId: string, removedAt: Date) {
+    this.attachment = attachment
+    this.removedByUserId = removedByUserId
+    this.occurredAt = removedAt
   }
 }
 
@@ -105,4 +106,4 @@ export type InternshipDomainEvent =
   | InternshipDecided
   | InternshipCommented
   | InternshipAttachmentAdded
-  | InternshipAttachmentSoftDeleted
+  | InternshipAttachmentRemoved

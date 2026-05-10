@@ -10,7 +10,7 @@ import type { InternshipDomainEvent } from '../events/internship-events'
 import {
   InternshipApplied,
   InternshipAttachmentAdded,
-  InternshipAttachmentSoftDeleted,
+  InternshipAttachmentRemoved,
   InternshipCommented,
   InternshipDecided,
   InternshipOfferEdited,
@@ -167,20 +167,10 @@ export class Internship {
   get attachments(): readonly Attachment[] {
     return this.#attachments
   }
-  /**
-   * Visible attachments — what list/get attachment queries should return.
-   * Excludes soft-deleted entries.
-   */
-  get activeAttachments(): readonly Attachment[] {
-    return this.#attachments.filter((a) => !a.isDeleted)
-  }
-  hasActiveAttachments(): boolean {
-    return this.#attachments.some((a) => !a.isDeleted)
-  }
 
   /**
    * True when any emitted event mutated parent-level state (offer fields,
-   * status, decision, or attachment tombstones). Drives the repo's `save()`:
+   * status, decision, or attachment removal). Drives the repo's `save()`:
    * parent-mutation saves rotate `version` and write the full parent payload;
    * comment-only / attachment-add-only saves skip the parent update,
    * matching the historical "comments don't break OCC" behavior + storage
@@ -331,12 +321,13 @@ export class Internship {
   }
 
   /**
-   * Soft-deletes an attachment owned by this internship. Allowed only while
+   * Hard-deletes an attachment owned by this internship. Allowed only while
    * the offer is still in the student's hands (`applied` or
-   * `offer_changes_requested`). The Firestore row remains; a future outbox
-   * worker hard-deletes the GCS object using the captured `storageGeneration`.
+   * `offer_changes_requested`). The repo removes the Firestore subdoc and,
+   * inside the same txn, writes an `attachmentPurgeQueue` outbox row a
+   * worker drains to delete the underlying GCS object.
    */
-  softDeleteAttachment(attachmentId: string, deletedByUserId: string, now: Date): void {
+  removeAttachment(attachmentId: string, removedByUserId: string, now: Date): void {
     if (!INTERNSHIP_ATTACHMENT_DELETABLE_STATUSES.has(this.#props.status)) {
       throw new ConflictError(
         'Attachments are locked once the offer is under review or finalised',
@@ -346,14 +337,12 @@ export class Internship {
 
     const index = this.#attachments.findIndex((a) => a.id === attachmentId)
     const existing = index >= 0 ? this.#attachments[index] : undefined
-    if (!existing || existing.isDeleted) {
+    if (!existing) {
       throw new NotFoundError('Attachment', attachmentId)
     }
 
-    this.#attachments[index] = existing.markDeleted(deletedByUserId, now)
-    this.#pendingEvents.push(
-      new InternshipAttachmentSoftDeleted(attachmentId, deletedByUserId, now)
-    )
+    this.#attachments.splice(index, 1)
+    this.#pendingEvents.push(new InternshipAttachmentRemoved(existing, removedByUserId, now))
   }
 
   /**
@@ -396,7 +385,7 @@ function eventRotatesParent(event: InternshipDomainEvent): boolean {
     case 'internship_offer_edited':
     case 'internship_offer_submitted':
     case 'internship_decided':
-    case 'internship_attachment_soft_deleted':
+    case 'internship_attachment_removed':
       return true
     case 'internship_commented':
     case 'internship_attachment_added':

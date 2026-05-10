@@ -21,6 +21,7 @@ import {
 } from '../../domain/value-objects/opportunity-enums'
 import { NotFoundError, PreconditionFailedError } from '../../domain/errors'
 import { translateFirestoreErrors } from './translate-firestore-errors'
+import { buildAttachmentPurgeQueueDoc, newAttachmentPurgeQueueRef } from './attachment-purge-queue'
 
 const firestoreTimestamp = z.instanceof(Timestamp)
 
@@ -50,8 +51,6 @@ export const opportunityAttachmentStorageSchema = z.object({
   contentType: z.string().optional(),
   uploadedAt: firestoreTimestamp,
   storageGeneration: z.string().optional(),
-  deletedAt: firestoreTimestamp.optional(),
-  deletedByUserId: z.string().optional(),
   _schemaVersion: z.number().int().optional(),
 })
 
@@ -116,10 +115,6 @@ type AttachmentWrite = {
   _schemaVersion: typeof ATTACHMENT_SCHEMA_VERSION
 }
 type AttachmentDoc = AttachmentWrite & { uploadedAt: Timestamp | ServerTimestamp }
-type AttachmentSoftDeleteUpdate = {
-  deletedAt: Timestamp
-  deletedByUserId: string
-}
 
 type OpportunityActivityWrite = {
   type: OpportunityActivityType
@@ -317,11 +312,20 @@ export class FirestoreOpportunityRepository implements OpportunityRepository {
             if (event.kind === 'opportunity_attachment_added') {
               const added = event.attachment
               this.txn.set(ref.collection('attachments').doc(added.id), attachmentToPayload(added))
-            } else if (event.kind === 'opportunity_attachment_soft_deleted') {
-              this.txn.update(ref.collection('attachments').doc(event.attachmentId), {
-                deletedAt: FsTimestamp.fromDate(event.occurredAt),
-                deletedByUserId: event.deletedByUserId,
-              } satisfies AttachmentSoftDeleteUpdate)
+            } else if (event.kind === 'opportunity_attachment_removed') {
+              const attachment = event.attachment
+              this.txn.delete(ref.collection('attachments').doc(attachment.id))
+              this.txn.create(
+                newAttachmentPurgeQueueRef(adminDb),
+                buildAttachmentPurgeQueueDoc({
+                  parentCollection: 'opportunities',
+                  parentId: opportunity.id,
+                  attachmentId: attachment.id,
+                  filePath: attachment.filePath,
+                  storageGeneration: attachment.storageGeneration,
+                  requestedByUserId: event.removedByUserId,
+                })
+              )
             }
           }
         }
@@ -405,8 +409,6 @@ export function parseOpportunityAttachment(id: string, raw: unknown): Attachment
     contentType: data.contentType,
     uploadedAt: data.uploadedAt.toDate(),
     storageGeneration: data.storageGeneration,
-    deletedAt: data.deletedAt ? data.deletedAt.toDate() : undefined,
-    deletedByUserId: data.deletedByUserId,
   }
   return Attachment.rehydrate(props)
 }

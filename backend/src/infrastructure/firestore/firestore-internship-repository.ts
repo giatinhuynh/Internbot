@@ -19,6 +19,7 @@ import {
 import type { Role } from '../../domain/value-objects/user-enums'
 import { NotFoundError, PreconditionFailedError } from '../../domain/errors'
 import { translateFirestoreErrors } from './translate-firestore-errors'
+import { buildAttachmentPurgeQueueDoc, newAttachmentPurgeQueueRef } from './attachment-purge-queue'
 
 const firestoreTimestamp = z.instanceof(Timestamp)
 
@@ -46,8 +47,6 @@ export const internshipAttachmentStorageSchema = z.object({
   contentType: z.string().optional(),
   uploadedAt: firestoreTimestamp,
   storageGeneration: z.string().optional(),
-  deletedAt: firestoreTimestamp.optional(),
-  deletedByUserId: z.string().optional(),
   _schemaVersion: z.number().int().optional(),
 })
 
@@ -109,10 +108,6 @@ type AttachmentWrite = {
   _schemaVersion: typeof ATTACHMENT_SCHEMA_VERSION
 }
 type AttachmentDoc = AttachmentWrite & { uploadedAt: Timestamp | ServerTimestamp }
-type AttachmentSoftDeleteUpdate = {
-  deletedAt: Timestamp
-  deletedByUserId: string
-}
 
 export const INTERNSHIP_COLLECTION = 'internships'
 export const INTERNSHIP_SENTINEL_COLLECTION = 'internshipApplications'
@@ -216,7 +211,7 @@ export class FirestoreInternshipRepository implements InternshipRepository {
         const ref = adminDb.collection(INTERNSHIP_COLLECTION).doc(id)
         // All reads must precede writes within a Firestore transaction;
         // eager-loading attachments here keeps the aggregate self-contained
-        // for invariant checks (e.g. `softDeleteAttachment`, `submitOffer`'s
+        // for invariant checks (e.g. `removeAttachment`, `submitOffer`'s
         // attachment requirement) without leaking a second `txn.get` into
         // every handler.
         const [parentSnap, attachmentSnap] = await Promise.all([
@@ -375,12 +370,20 @@ export class FirestoreInternshipRepository implements InternshipRepository {
               this.txn.set(ref.collection('attachments').doc(added.id), attachmentToPayload(added))
               break
             }
-            case 'internship_attachment_soft_deleted': {
-              const attachmentRef = ref.collection('attachments').doc(event.attachmentId)
-              this.txn.update(attachmentRef, {
-                deletedAt: FsTimestamp.fromDate(event.occurredAt),
-                deletedByUserId: event.deletedByUserId,
-              } satisfies AttachmentSoftDeleteUpdate)
+            case 'internship_attachment_removed': {
+              const attachment = event.attachment
+              this.txn.delete(ref.collection('attachments').doc(attachment.id))
+              this.txn.create(
+                newAttachmentPurgeQueueRef(adminDb),
+                buildAttachmentPurgeQueueDoc({
+                  parentCollection: 'internships',
+                  parentId: internship.id,
+                  attachmentId: attachment.id,
+                  filePath: attachment.filePath,
+                  storageGeneration: attachment.storageGeneration,
+                  requestedByUserId: event.removedByUserId,
+                })
+              )
               break
             }
           }
@@ -418,8 +421,6 @@ export function parseInternshipAttachment(id: string, raw: unknown): Attachment 
     contentType: data.contentType,
     uploadedAt: data.uploadedAt.toDate(),
     storageGeneration: data.storageGeneration,
-    deletedAt: data.deletedAt ? data.deletedAt.toDate() : undefined,
-    deletedByUserId: data.deletedByUserId,
   }
   return Attachment.rehydrate(props)
 }
