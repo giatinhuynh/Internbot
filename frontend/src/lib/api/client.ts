@@ -1,5 +1,4 @@
 import { auth } from '@/lib/firebase/client'
-import { getFirebaseAuth } from '@/lib/firebase/client'
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL
 
@@ -33,10 +32,11 @@ export async function apiFetch<T = unknown>(path: string, init: ApiFetchInit = {
   const { body, headers, ...rest } = init
   const hasBody = body !== undefined
   console.log('API URL:', process.env.NEXT_PUBLIC_API_URL)
-  console.log('Auth header:', await getAuthHeader())
+  console.log('Auth header:', await getAuthHeader(false))
 
   const send = async (forceRefresh: boolean) => {
     const authHeader = await getAuthHeader(forceRefresh)
+    console.log('Fetching:', `${API_BASE_URL}${path}`)
     return fetch(`${API_BASE_URL}${path}`, {
       ...rest,
       headers: {

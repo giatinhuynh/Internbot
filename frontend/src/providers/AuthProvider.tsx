@@ -53,12 +53,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setUser(firebaseUser)
 
       try {
-        // Your HEAD change
-        if (firebaseUser) {
-          await apiFetch('/api/v1/auth/sync', { method: 'POST' })
-        }
-
-        // develop change
         await hydrateProfile(firebaseUser)
       } catch (error) {
         console.error('[AuthProvider] failed to hydrate profile:', error)

@@ -8,7 +8,6 @@ import {
   type User,
 } from 'firebase/auth'
 import { auth } from './client'
-import { sendEmailVerification } from 'firebase/auth'
 
 export async function signInWithEmail(email: string, password: string): Promise<User> {
   const result = await signInWithEmailAndPassword(auth, email, password)
