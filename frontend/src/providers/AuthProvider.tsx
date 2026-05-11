@@ -1,40 +1,76 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
 import { auth } from '@/lib/firebase/client'
 import { apiFetch } from '@/lib/api/client'
+
 import {
   signInWithEmail as fbSignInWithEmail,
   signUpWithEmail as fbSignUpWithEmail,
-  signInWithGoogle as fbSignInWithGoogle,
   signOut as fbSignOut,
 } from '@/lib/firebase/auth'
+
+import { fetchCurrentUser } from '@/features/auth/api/users'
+
 import type { AuthContextValue } from '@/types/auth'
+import type { UserResponse } from '@/types/api'
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
+  const [profile, setProfile] = useState<UserResponse | null>(null)
+  const [needsVerification, setNeedsVerification] = useState(false)
   const [loading, setLoading] = useState(true)
+
+  const hydrateProfile = useCallback(async (firebaseUser: User | null) => {
+    if (!firebaseUser) {
+      setProfile(null)
+      setNeedsVerification(false)
+      return
+    }
+
+    // Force-refresh token
+    await firebaseUser.getIdToken(true).catch(() => undefined)
+
+    const result = await fetchCurrentUser()
+
+    if (result.kind === 'ok') {
+      setProfile(result.user)
+      setNeedsVerification(false)
+    } else if (result.kind === 'unverified') {
+      setProfile(null)
+      setNeedsVerification(true)
+    } else {
+      setProfile(null)
+      setNeedsVerification(false)
+    }
+  }, [])
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        setUser(firebaseUser)
-        try {
+      setUser(firebaseUser)
+
+      try {
+        // Your HEAD change
+        if (firebaseUser) {
           await apiFetch('/api/v1/auth/sync', { method: 'POST' })
-        } catch {
-          // non-fatal
         }
-      } else {
-        setUser(null)
+
+        // develop change
+        await hydrateProfile(firebaseUser)
+      } catch (error) {
+        console.error('[AuthProvider] failed to hydrate profile:', error)
+        setProfile(null)
+        setNeedsVerification(false)
+      } finally {
+        setLoading(false)
       }
-      setLoading(false)
     })
 
     return () => unsubscribe()
-  }, [])
+  }, [hydrateProfile])
 
   const signInWithEmail = async (email: string, password: string) => {
     await fbSignInWithEmail(email, password)
@@ -44,24 +80,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await fbSignUpWithEmail(email, password, displayName)
   }
 
-  const signInWithGoogle = async () => {
-    await fbSignInWithGoogle()
-  }
-
   const signOut = async () => {
     await fbSignOut()
   }
+
+  const refreshProfile = useCallback(async () => {
+    await hydrateProfile(auth.currentUser)
+  }, [hydrateProfile])
 
   return (
     <AuthContext.Provider
       value={{
         user,
-        profile: null,
+        profile,
         loading,
+        needsVerification,
         signInWithEmail,
         signUpWithEmail,
-        signInWithGoogle,
         signOut,
+        refreshProfile,
       }}
     >
       {children}
@@ -71,8 +108,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 export function useAuthContext(): AuthContextValue {
   const context = useContext(AuthContext)
+
   if (!context) {
     throw new Error('useAuthContext must be used within an AuthProvider')
   }
+
   return context
 }
