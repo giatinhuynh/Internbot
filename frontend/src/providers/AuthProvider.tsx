@@ -16,8 +16,7 @@ import {
   hasCoordinatorPreviewSession,
   setCoordinatorPreviewSession,
 } from '@/lib/coordinator/auth'
-import type { AuthContextValue } from '@/types/auth'
-import type { UserProfile } from '@/types/firestore'
+import type { AuthContextValue, UserProfile } from '@/types/auth'
 
 const AuthContext = createContext<AuthContextValue | null>(null)
 interface BackendUserProfile {

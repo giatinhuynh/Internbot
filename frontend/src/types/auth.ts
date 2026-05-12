@@ -1,5 +1,16 @@
 import type { User } from 'firebase/auth'
-import type { UserProfile } from './firestore'
+
+export type UserRole = 'user' | 'student' | 'admin' | 'coordinator' | 'staff'
+
+export interface UserProfile {
+  uid: string
+  email: string
+  displayName: string | null
+  photoURL: string | null
+  role: UserRole
+  createdAt?: unknown
+  updatedAt?: unknown
+}
 
 export interface AuthContextValue {
   user: User | null
