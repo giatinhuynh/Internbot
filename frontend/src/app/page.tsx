@@ -13,18 +13,17 @@ export default function LandingPage() {
 
   useEffect(() => {
     if (loading) return
+
     if (!user) {
       router.replace('/login')
       return
     }
+
     if (needsVerification) {
       router.replace('/verify-email')
       return
     }
-    if (profile) {
-      router.replace('/dashboard')
-    }
-  }, [user, profile, loading, needsVerification, router])
 
-  return null
+    // REMOVE automatic dashboard redirect
+  }, [user, profile, loading, needsVerification, router])
 }
