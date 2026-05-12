@@ -16,7 +16,7 @@ export interface UserProfile {
   email: string
   displayName: string | null
   photoURL: string | null
-  role: 'user' | 'admin'
+  role: 'user' | 'student' | 'admin' | 'coordinator' | 'staff'
   createdAt: Timestamp
   updatedAt: Timestamp
 }
