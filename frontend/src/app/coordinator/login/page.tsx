@@ -40,6 +40,7 @@ export default function CoordinatorLoginPage() {
     user,
     profile,
     loading,
+    authError,
     signInWithEmail,
     signInAsCoordinatorDemo,
     signOut,
@@ -67,7 +68,7 @@ export default function CoordinatorLoginPage() {
 
   const existingUserAccessError =
     !loading && user && profile && !isCoordinatorRole(profile.role) ? coordinatorAccessError : null
-  const visibleAccessError = accessError ?? existingUserAccessError
+  const visibleAccessError = accessError ?? existingUserAccessError ?? authError
 
   const onSubmit = async (data: CoordinatorLoginInput) => {
     setAccessError(null)
@@ -90,9 +91,13 @@ export default function CoordinatorLoginPage() {
       }
 
       router.push(getCoordinatorRedirectTarget())
-    } catch {
-      setAccessError('Invalid coordinator credentials.')
-      toast.error('Invalid coordinator credentials')
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : 'Invalid coordinator credentials or profile configuration.'
+      setAccessError(message)
+      toast.error(message)
     }
   }
 

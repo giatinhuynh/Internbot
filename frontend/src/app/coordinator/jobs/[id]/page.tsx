@@ -3,14 +3,11 @@ import { notFound } from 'next/navigation'
 import {
   AlertTriangle,
   Building2,
-  Check,
   Clock3,
   FileText,
   MessageSquareText,
-  RotateCcw,
   ShieldCheck,
   User,
-  X,
 } from 'lucide-react'
 import {
   AIInsightCard,
@@ -18,7 +15,7 @@ import {
   SurfaceCard,
   TimelineFeed,
 } from '@/components/coordinator/Premium'
-import { PendingActionButton } from '@/components/coordinator/PendingActionButton'
+import { ReviewDecisionPanel } from '@/components/coordinator/ReviewDecisionPanel'
 import { StatusBadge } from '@/components/coordinator/StatusBadge'
 import { getSelfSourcedJob, recentActivity, selfSourcedJobs } from '@/lib/coordinator/mockData'
 import { formatDate } from '@/lib/utils'
@@ -134,31 +131,7 @@ export default async function CoordinatorJobReviewPage({ params }: JobReviewPage
               <MessageSquareText className="h-5 w-5 text-red-700" />
               Reviewer Notes
             </h2>
-            <textarea
-              defaultValue={job.notes.join('\n')}
-              rows={5}
-              className="mt-4 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-red-500"
-            />
-            <div className="mt-4 grid gap-2 sm:grid-cols-3">
-              <PendingActionButton
-                message="Self-sourced job approval API integration pending."
-                className="border-emerald-600 bg-emerald-600 px-3 text-white hover:bg-emerald-700"
-              >
-                <Check className="h-4 w-4" /> Approve
-              </PendingActionButton>
-              <PendingActionButton
-                message="Request changes workflow API integration pending."
-                className="px-3"
-              >
-                <RotateCcw className="h-4 w-4" /> Changes
-              </PendingActionButton>
-              <PendingActionButton
-                message="Self-sourced job rejection API integration pending."
-                className="border-red-200 px-3 text-red-700 hover:bg-red-50"
-              >
-                <X className="h-4 w-4" /> Reject
-              </PendingActionButton>
-            </div>
+            <ReviewDecisionPanel id={job.id} kind="job" defaultNotes={job.notes.join('\n')} />
           </SurfaceCard>
         </aside>
       </div>

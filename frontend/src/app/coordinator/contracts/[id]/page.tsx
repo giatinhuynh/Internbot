@@ -1,22 +1,13 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import {
-  AlertTriangle,
-  Check,
-  FileText,
-  History,
-  MessageSquareText,
-  RotateCcw,
-  ShieldCheck,
-  X,
-} from 'lucide-react'
+import { AlertTriangle, FileText, History, MessageSquareText, ShieldCheck } from 'lucide-react'
 import {
   AIInsightCard,
   CoordinatorPageHeader,
   SurfaceCard,
   TimelineFeed,
 } from '@/components/coordinator/Premium'
-import { PendingActionButton } from '@/components/coordinator/PendingActionButton'
+import { ReviewDecisionPanel } from '@/components/coordinator/ReviewDecisionPanel'
 import { StatusBadge } from '@/components/coordinator/StatusBadge'
 import { contractApprovals, getContractApproval, recentActivity } from '@/lib/coordinator/mockData'
 import { formatDate } from '@/lib/utils'
@@ -133,31 +124,11 @@ export default async function CoordinatorContractReviewPage({ params }: Contract
               <MessageSquareText className="h-5 w-5 text-red-700" />
               Decision Panel
             </h2>
-            <textarea
-              defaultValue={contract.notes.join('\n')}
-              rows={6}
-              className="mt-4 w-full rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-red-500"
+            <ReviewDecisionPanel
+              id={contract.id}
+              kind="contract"
+              defaultNotes={contract.notes.join('\n')}
             />
-            <div className="mt-4 grid gap-2 sm:grid-cols-3">
-              <PendingActionButton
-                message="Contract approval API integration pending."
-                className="border-emerald-600 bg-emerald-600 px-3 text-white hover:bg-emerald-700"
-              >
-                <Check className="h-4 w-4" /> Approve
-              </PendingActionButton>
-              <PendingActionButton
-                message="Request changes workflow API integration pending."
-                className="px-3"
-              >
-                <RotateCcw className="h-4 w-4" /> Changes
-              </PendingActionButton>
-              <PendingActionButton
-                message="Contract rejection API integration pending."
-                className="border-red-200 px-3 text-red-700 hover:bg-red-50"
-              >
-                <X className="h-4 w-4" /> Reject
-              </PendingActionButton>
-            </div>
           </SurfaceCard>
         </aside>
       </div>

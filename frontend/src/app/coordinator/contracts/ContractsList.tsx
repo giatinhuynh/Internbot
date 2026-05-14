@@ -18,6 +18,9 @@ import {
   semesters,
   type ContractApproval,
 } from '@/lib/coordinator/mockData'
+import { useCoordinatorApiResource } from '@/hooks/useCoordinatorApiResource'
+import { listInternships } from '@/lib/coordinator/api'
+import { mapInternshipToContractApproval } from '@/lib/coordinator/apiMappers'
 import {
   compareByDate,
   matchesParam,
@@ -62,8 +65,31 @@ export function ContractsList() {
   const sort = params.get('sort') ?? 'date'
   const direction = (params.get('direction') === 'asc' ? 'asc' : 'desc') satisfies SortDirection
   const page = Number(params.get('page') ?? '1')
+  const {
+    data: contracts,
+    loading,
+    error,
+    source,
+  } = useCoordinatorApiResource(
+    async () => {
+      if (process.env.NODE_ENV === 'development') {
+        console.debug(
+          '[coordinator/contracts] backend filters: status=offer_pending_review; UI filters/search/sort/page are client-side'
+        )
+      }
+      const response = await listInternships({
+        limit: 100,
+        status: 'offer_pending_review',
+        sort: '-lastSubmittedAt',
+      })
+      return response.items.map(mapInternshipToContractApproval)
+    },
+    contractApprovals,
+    'contracts',
+    { emptyData: [] }
+  )
 
-  const filteredContracts = contractApprovals
+  const filteredContracts = contracts
     .filter((contract) => matchesParam(contract.status, status))
     .filter((contract) => matchesParam(contract.semester, semester))
     .filter((contract) => matchesParam(contract.course, course))
@@ -135,10 +161,17 @@ export function ContractsList() {
   return (
     <>
       <AIInsightCard
-        title="Contract AI Triage"
+        title={`Contract AI Triage (${source === 'api' ? 'API-backed' : 'fallback data'})`}
         confidence={89}
         insight="High-risk contracts are mostly missing insurance clauses or date alignment. Prioritise flagged rows before standard pending approvals."
       />
+      {(loading || error) && (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+          {loading
+            ? 'Loading internship offer reviews from the workflow API...'
+            : `Using isolated fallback data: ${error}`}
+        </div>
+      )}
       <AnalyticsStrip
         items={[
           {

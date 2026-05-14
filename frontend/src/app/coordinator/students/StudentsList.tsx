@@ -7,6 +7,9 @@ import { SurfaceCard } from '@/components/coordinator/Premium'
 import { StatusBadge } from '@/components/coordinator/StatusBadge'
 import { coordinatorStudents, courses, semesters } from '@/lib/coordinator/mockData'
 import { matchesParam, paginate } from '@/lib/coordinator/listUtils'
+import { useCoordinatorApiResource } from '@/hooks/useCoordinatorApiResource'
+import { listInternships } from '@/lib/coordinator/api'
+import { deriveStudentsFromInternships } from '@/lib/coordinator/apiMappers'
 
 const statusOptions = [
   { label: 'All statuses', value: 'all' },
@@ -31,8 +34,27 @@ export function StudentsList() {
   const searchValue = params.get('search') ?? undefined
   const normalizedSearch = searchValue?.toLowerCase()
   const page = Number(params.get('page') ?? '1')
+  const {
+    data: students,
+    loading,
+    error,
+    source,
+  } = useCoordinatorApiResource(
+    async () => {
+      if (process.env.NODE_ENV === 'development') {
+        console.debug(
+          '[coordinator/students] backend filters: none; directory filters/search/page are client-side'
+        )
+      }
+      const response = await listInternships({ limit: 100 })
+      return deriveStudentsFromInternships(response.items)
+    },
+    coordinatorStudents,
+    'students',
+    { emptyData: [] }
+  )
 
-  const filteredStudents = coordinatorStudents
+  const filteredStudents = students
     .filter((student) => matchesParam(student.overallStatus, status))
     .filter((student) => matchesParam(student.semester, semester))
     .filter((student) => matchesParam(student.course, course))
@@ -52,6 +74,16 @@ export function StudentsList() {
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
       <div className="space-y-6">
+        {(loading || error) && (
+          <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+            {loading
+              ? 'Loading student workflow records from the internships API...'
+              : `Using isolated fallback data: ${error}`}
+          </div>
+        )}
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+          Directory source: {source === 'api' ? 'API-derived internship records' : 'fallback data'}
+        </div>
         <FilterBar
           search={{
             name: 'search',
@@ -151,18 +183,15 @@ export function StudentsList() {
             {[
               [
                 'On track',
-                coordinatorStudents.filter((student) => student.overallStatus === 'on_track')
-                  .length,
+                students.filter((student) => student.overallStatus === 'on_track').length,
               ],
               [
                 'Needs attention',
-                coordinatorStudents.filter((student) => student.overallStatus === 'needs_attention')
-                  .length,
+                students.filter((student) => student.overallStatus === 'needs_attention').length,
               ],
               [
                 'Approved',
-                coordinatorStudents.filter((student) => student.overallStatus === 'approved')
-                  .length,
+                students.filter((student) => student.overallStatus === 'approved').length,
               ],
             ].map(([label, value]) => (
               <div

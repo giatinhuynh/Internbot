@@ -18,6 +18,9 @@ import {
   semesters,
   type SelfSourcedJob,
 } from '@/lib/coordinator/mockData'
+import { useCoordinatorApiResource } from '@/hooks/useCoordinatorApiResource'
+import { listOpportunities } from '@/lib/coordinator/api'
+import { mapOpportunityToSelfSourcedJob } from '@/lib/coordinator/apiMappers'
 import {
   compareByDate,
   matchesParam,
@@ -62,8 +65,31 @@ export function JobsList() {
   const sort = params.get('sort') ?? 'date'
   const direction = (params.get('direction') === 'asc' ? 'asc' : 'desc') satisfies SortDirection
   const page = Number(params.get('page') ?? '1')
+  const {
+    data: jobs,
+    loading,
+    error,
+    source,
+  } = useCoordinatorApiResource(
+    async () => {
+      if (process.env.NODE_ENV === 'development') {
+        console.debug(
+          '[coordinator/jobs] backend filters: type=custom; UI filters/search/sort/page are client-side'
+        )
+      }
+      const response = await listOpportunities({
+        type: 'custom',
+        limit: 100,
+        sort: '-createdAt',
+      })
+      return response.items.map(mapOpportunityToSelfSourcedJob)
+    },
+    selfSourcedJobs,
+    'self-sourced-jobs',
+    { emptyData: [] }
+  )
 
-  const filteredJobs = selfSourcedJobs
+  const filteredJobs = jobs
     .filter((job) => matchesParam(job.status, status))
     .filter((job) => matchesParam(job.semester, semester))
     .filter((job) => matchesParam(job.course, course))
@@ -134,10 +160,17 @@ export function JobsList() {
   return (
     <>
       <AIInsightCard
-        title="Self-Sourced Job AI Preview"
+        title={`Self-Sourced Job AI Preview (${source === 'api' ? 'API-backed' : 'fallback data'})`}
         confidence={91}
         insight="Remote supervision and unclear learning outcomes are the most common concerns in the current job approval queue."
       />
+      {(loading || error) && (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+          {loading
+            ? 'Loading self-sourced opportunities from the workflow API...'
+            : `Using isolated fallback data: ${error}`}
+        </div>
+      )}
       <AnalyticsStrip
         items={[
           {

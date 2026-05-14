@@ -1,3 +1,5 @@
+'use client'
+
 import Link from 'next/link'
 import {
   AlertTriangle,
@@ -25,12 +27,108 @@ import {
   pendingApprovals,
   recentActivity,
 } from '@/lib/coordinator/mockData'
+import { useCoordinatorApiResource } from '@/hooks/useCoordinatorApiResource'
+import {
+  listInternships,
+  listMyActivity,
+  listNotifications,
+  listOpportunities,
+} from '@/lib/coordinator/api'
+import {
+  buildPendingApprovals,
+  mapActivity,
+  mapInternshipToContractApproval,
+  mapNotification,
+  mapOpportunityToSelfSourcedJob,
+} from '@/lib/coordinator/apiMappers'
 import { formatDate } from '@/lib/utils'
 
 const kpiIcons = [Users, Clock3, Send, CheckCircle2, AlertTriangle] as const
 const kpiTones = ['blue', 'amber', 'purple', 'green', 'red'] as const
 
 export default function CoordinatorDashboardPage() {
+  const dashboardResource = useCoordinatorApiResource(
+    async () => {
+      if (process.env.NODE_ENV === 'development') {
+        console.debug(
+          '[coordinator/dashboard] backend filters: limit only; dashboard summaries are derived client-side'
+        )
+      }
+      const [internships, opportunities, notifications, activity] = await Promise.all([
+        listInternships({ limit: 100 }),
+        listOpportunities({ limit: 100 }),
+        listNotifications({ limit: 20 }),
+        listMyActivity({ limit: 6 }),
+      ])
+      const contracts = internships.items.map(mapInternshipToContractApproval)
+      const jobs = opportunities.items
+        .filter((item) => item.type === 'custom')
+        .map(mapOpportunityToSelfSourcedJob)
+      const approvals = buildPendingApprovals(jobs, contracts)
+
+      return {
+        approvals,
+        recent: activity.items.length ? activity.items.map(mapActivity) : recentActivity,
+        alerts: [
+          `${contracts.filter((item) => item.status === 'pending').length} internship offers pending review.`,
+          `${jobs.filter((item) => item.status === 'pending').length} self-sourced roles pending verification.`,
+          `${notifications.unreadCount} unread workflow notifications.`,
+        ],
+        kpis: [
+          {
+            title: 'Total students',
+            value: new Set(internships.items.map((item) => item.userId)).size,
+            detail: 'Students with internship records',
+            progress: 72,
+          },
+          {
+            title: 'Looking',
+            value: internships.items.filter((item) => item.status === 'applied').length,
+            detail: 'Applied or sourcing',
+            progress: 42,
+          },
+          {
+            title: 'Applied',
+            value: internships.items.length,
+            detail: 'Internship workflow records',
+            progress: 64,
+          },
+          {
+            title: 'Accepted',
+            value: internships.items.filter((item) => item.status === 'offer_approved').length,
+            detail: 'Approved offers',
+            progress: 36,
+          },
+          {
+            title: 'Contracts flagged',
+            value: contracts.filter((item) => item.status === 'flagged').length,
+            detail: 'Rejected or high-risk offers',
+            progress: 18,
+          },
+        ],
+        notifications: notifications.items.map(mapNotification),
+      }
+    },
+    {
+      approvals: pendingApprovals,
+      recent: recentActivity,
+      alerts: actionAlerts,
+      kpis: dashboardKpis,
+      notifications: [],
+    },
+    'dashboard',
+    {
+      emptyData: {
+        approvals: [],
+        recent: [],
+        alerts: ['Workflow API returned an error. See console for response details.'],
+        kpis: dashboardKpis.map((item) => ({ ...item, value: 0, progress: 0 })),
+        notifications: [],
+      },
+    }
+  )
+  const dashboard = dashboardResource.data
+
   return (
     <div className="space-y-6">
       <CoordinatorPageHeader
@@ -48,7 +146,7 @@ export default function CoordinatorDashboardPage() {
       />
 
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-        {dashboardKpis.map((metric, index) => {
+        {dashboard.kpis.map((metric, index) => {
           const Icon = kpiIcons[index] ?? TrendingUp
           return (
             <KPIStatCard
@@ -95,6 +193,13 @@ export default function CoordinatorDashboardPage() {
 
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1.35fr)_minmax(360px,0.65fr)]">
         <div className="space-y-6">
+          {(dashboardResource.loading || dashboardResource.error) && (
+            <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+              {dashboardResource.loading
+                ? 'Loading workflow data from internships, opportunities, notifications, and activity APIs...'
+                : `Using isolated fallback data: ${dashboardResource.error}`}
+            </div>
+          )}
           <AIInsightCard
             title="AI Advisor Insights"
             confidence={92}
@@ -118,7 +223,7 @@ export default function CoordinatorDashboardPage() {
               </Link>
             </div>
             <div className="divide-y divide-slate-100">
-              {pendingApprovals.map((item) => (
+              {dashboard.approvals.map((item) => (
                 <div
                   key={item.id}
                   className="grid gap-3 px-5 py-4 transition hover:bg-slate-50 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
@@ -169,7 +274,7 @@ export default function CoordinatorDashboardPage() {
           <SurfaceCard className="p-5">
             <h2 className="text-lg font-bold text-slate-950">Action Required</h2>
             <div className="mt-4 space-y-3">
-              {actionAlerts.map((alert) => (
+              {dashboard.alerts.map((alert) => (
                 <div
                   key={alert}
                   className="flex gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-800"
@@ -184,7 +289,7 @@ export default function CoordinatorDashboardPage() {
           <SurfaceCard className="p-5">
             <h2 className="text-lg font-bold text-slate-950">Recent Activity</h2>
             <div className="mt-4">
-              <TimelineFeed items={recentActivity} />
+              <TimelineFeed items={dashboard.recent} />
             </div>
           </SurfaceCard>
         </div>

@@ -1,30 +1,24 @@
 'use client'
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { onAuthStateChanged, type User } from 'firebase/auth'
-import { doc, getDoc, setDoc, serverTimestamp, Timestamp } from 'firebase/firestore'
-import { auth, db } from '@/lib/firebase/client'
+import { auth } from '@/lib/firebase/client'
 import {
   signInWithEmail as fbSignInWithEmail,
   signUpWithEmail as fbSignUpWithEmail,
   signInWithGoogle as fbSignInWithGoogle,
   signOut as fbSignOut,
 } from '@/lib/firebase/auth'
-import { apiFetch } from '@/lib/api/client'
+import { fetchCurrentUser } from '@/features/auth/api/users'
 import {
   clearCoordinatorPreviewSession,
   hasCoordinatorPreviewSession,
   setCoordinatorPreviewSession,
 } from '@/lib/coordinator/auth'
 import type { AuthContextValue, UserProfile } from '@/types/auth'
+import type { UserResponse } from '@/types/api'
 
 const AuthContext = createContext<AuthContextValue | null>(null)
-interface BackendUserProfile {
-  id: string
-  email: string
-  displayName: string | null
-  role: UserProfile['role']
-}
 
 function createCoordinatorDemoUser(): User {
   return {
@@ -56,67 +50,58 @@ function createCoordinatorDemoUser(): User {
   } as unknown as User
 }
 
-function createCoordinatorDemoProfile(): UserProfile {
-  const now = Timestamp.now()
+function fromBackendUser(user: UserResponse): UserProfile {
+  return {
+    uid: user.id,
+    email: user.email,
+    displayName: user.displayName,
+    photoURL: null,
+    role: user.role,
+  }
+}
 
+function fallbackFirebaseProfile(user: User): UserProfile {
+  return {
+    uid: user.uid,
+    email: user.email ?? '',
+    displayName: user.displayName,
+    photoURL: user.photoURL,
+    role: 'user',
+  }
+}
+
+function createCoordinatorDemoProfile(): UserProfile {
   return {
     uid: 'local-coordinator-demo',
     email: 'coordinator@internbot.local',
     displayName: 'Coordinator Demo',
     photoURL: null,
     role: 'coordinator',
-    createdAt: now,
-    updatedAt: now,
   }
 }
 
-async function syncUserProfile(user: User): Promise<UserProfile> {
-  const profileRef = doc(db, 'users', user.uid)
-  const snap = await getDoc(profileRef)
-
-  if (!snap.exists()) {
-    const newProfile: Omit<UserProfile, 'createdAt' | 'updatedAt'> = {
-      uid: user.uid,
-      email: user.email ?? '',
-      displayName: user.displayName,
-      photoURL: user.photoURL,
-      role: 'user',
-    }
-    await setDoc(profileRef, {
-      ...newProfile,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    })
-    const now = Timestamp.now()
-    return {
-      ...newProfile,
-      createdAt: now,
-      updatedAt: now,
-    }
-  }
-
-  return snap.data() as UserProfile
-}
-
-async function syncBackendUserProfile(
-  user: User,
-  fallbackProfile: UserProfile
-): Promise<UserProfile> {
+async function loadBackendProfile(firebaseUser: User): Promise<UserProfile> {
   if (!process.env.NEXT_PUBLIC_API_URL) {
-    return fallbackProfile
+    return fallbackFirebaseProfile(firebaseUser)
   }
 
   try {
-    const backendProfile = await apiFetch<BackendUserProfile>('/api/v1/users/me')
-    return {
-      ...fallbackProfile,
-      uid: backendProfile.id || user.uid,
-      email: backendProfile.email || fallbackProfile.email,
-      displayName: backendProfile.displayName ?? fallbackProfile.displayName,
-      role: backendProfile.role,
+    await firebaseUser.getIdToken(true).catch(() => undefined)
+    const result = await fetchCurrentUser()
+    if (result.kind === 'ok') {
+      return fromBackendUser(result.user)
     }
-  } catch {
-    return fallbackProfile
+    if (result.kind === 'unverified') {
+      throw new Error(
+        'Your Firebase account is signed in, but no verified platform profile is available yet.'
+      )
+    }
+    throw new Error('The backend rejected this Firebase session. Please sign in again.')
+  } catch (error) {
+    if (error instanceof Error) {
+      throw new Error(`Unable to load your Internbot profile: ${error.message}`)
+    }
+    throw new Error('Unable to load your Internbot profile.')
   }
 }
 
@@ -124,36 +109,55 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null)
   const [profile, setProfile] = useState<UserProfile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [authError, setAuthError] = useState<string | null>(null)
+
+  const setCoordinatorPreviewAuth = useCallback(() => {
+    setUser(createCoordinatorDemoUser())
+    setProfile(createCoordinatorDemoProfile())
+    setAuthError(null)
+  }, [])
+
+  const hydrateFirebaseUser = useCallback(async (firebaseUser: User) => {
+    clearCoordinatorPreviewSession()
+    setUser(firebaseUser)
+    const nextProfile = await loadBackendProfile(firebaseUser)
+    setProfile(nextProfile)
+    setAuthError(null)
+    return nextProfile
+  }, [])
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-      if (firebaseUser) {
-        clearCoordinatorPreviewSession()
-        setUser(firebaseUser)
-        const firestoreProfile = await syncUserProfile(firebaseUser)
-        const userProfile = await syncBackendUserProfile(firebaseUser, firestoreProfile)
-        setProfile(userProfile)
-      } else if (hasCoordinatorPreviewSession()) {
-        setUser(createCoordinatorDemoUser())
-        setProfile(createCoordinatorDemoProfile())
-      } else {
-        setUser(null)
+      try {
+        if (firebaseUser) {
+          await hydrateFirebaseUser(firebaseUser)
+        } else if (hasCoordinatorPreviewSession()) {
+          setCoordinatorPreviewAuth()
+        } else {
+          setUser(null)
+          setProfile(null)
+          setAuthError(null)
+        }
+      } catch (error) {
+        const message =
+          error instanceof Error
+            ? error.message
+            : 'Unable to initialize the authenticated user profile.'
+        console.error('[AuthProvider] auth/profile hydration failed:', error)
+        setAuthError(message)
         setProfile(null)
+      } finally {
+        setLoading(false)
       }
-      setLoading(false)
     })
 
     return () => unsubscribe()
-  }, [])
+  }, [hydrateFirebaseUser, setCoordinatorPreviewAuth])
 
   const signInWithEmail = async (email: string, password: string) => {
     clearCoordinatorPreviewSession()
     const firebaseUser = await fbSignInWithEmail(email, password)
-    const firestoreProfile = await syncUserProfile(firebaseUser)
-    const userProfile = await syncBackendUserProfile(firebaseUser, firestoreProfile)
-    setUser(firebaseUser)
-    setProfile(userProfile)
-    return userProfile
+    return hydrateFirebaseUser(firebaseUser)
   }
 
   const signUpWithEmail = async (email: string, password: string, displayName: string) => {
@@ -164,22 +168,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = async () => {
     clearCoordinatorPreviewSession()
     const firebaseUser = await fbSignInWithGoogle()
-    const firestoreProfile = await syncUserProfile(firebaseUser)
-    const userProfile = await syncBackendUserProfile(firebaseUser, firestoreProfile)
-    setUser(firebaseUser)
-    setProfile(userProfile)
-    return userProfile
+    return hydrateFirebaseUser(firebaseUser)
   }
 
   const signInAsCoordinatorDemo = async () => {
-    // Development-only: local demo auth for previewing coordinator UI without seeded Firebase data.
-    if (!process.env.NODE_ENV || process.env.NODE_ENV !== 'development') {
+    // Development-only: local demo auth for previewing coordinator UI without Firebase/backend data.
+    if (process.env.NODE_ENV !== 'development') {
       return
     }
 
     setCoordinatorPreviewSession()
-    setUser(createCoordinatorDemoUser())
-    setProfile(createCoordinatorDemoProfile())
+    setCoordinatorPreviewAuth()
     setLoading(false)
   }
 
@@ -188,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await fbSignOut()
     setUser(null)
     setProfile(null)
+    setAuthError(null)
     setLoading(false)
   }
 
@@ -197,6 +197,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         profile,
         loading,
+        authError,
         signInWithEmail,
         signUpWithEmail,
         signInWithGoogle,

@@ -1,3 +1,5 @@
+'use client'
+
 import { BarChart3, BriefcaseBusiness, Plus, Sparkles } from 'lucide-react'
 import { PendingActionButton } from '@/components/coordinator/PendingActionButton'
 import {
@@ -8,9 +10,45 @@ import {
 } from '@/components/coordinator/Premium'
 import { StatusBadge } from '@/components/coordinator/StatusBadge'
 import { opportunities } from '@/lib/coordinator/mockData'
+import { useCoordinatorApiResource } from '@/hooks/useCoordinatorApiResource'
+import { listOpportunities } from '@/lib/coordinator/api'
 import { formatDate } from '@/lib/utils'
 
 export default function CoordinatorOpportunitiesPage() {
+  const {
+    data: opportunityRows,
+    loading,
+    error,
+    source,
+  } = useCoordinatorApiResource(
+    async () => {
+      if (process.env.NODE_ENV === 'development') {
+        console.debug(
+          '[coordinator/opportunities] backend filters: limit only; opportunity cards derive display fields client-side'
+        )
+      }
+      const response = await listOpportunities({ limit: 100 })
+      return response.items.map((item) => ({
+        id: item.id,
+        title: item.jobTitle,
+        company: item.employerName,
+        status:
+          item.status === 'published'
+            ? 'active'
+            : item.status === 'pending_verification' || item.status === 'draft'
+              ? 'pending'
+              : 'archived',
+        applications: item.applicationCount,
+        engagement:
+          item.applicationCount > 10 ? 'High' : item.applicationCount > 3 ? 'Medium' : 'New',
+        closingDate: item.updatedAt,
+      }))
+    },
+    opportunities,
+    'opportunities',
+    { emptyData: [] }
+  )
+
   return (
     <div className="space-y-6">
       <CoordinatorPageHeader
@@ -54,12 +92,19 @@ export default function CoordinatorOpportunitiesPage() {
         />
       </div>
       <AIInsightCard
-        title="Opportunity AI Suggestions"
+        title={`Opportunity AI Suggestions (${source === 'api' ? 'API-backed' : 'fallback data'})`}
         confidence={84}
         insight="Cyber security postings are drawing strong engagement. Consider publishing one additional remote-friendly analytics role for Semester 2 demand."
       />
+      {(loading || error) && (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+          {loading
+            ? 'Loading opportunities from the workflow API...'
+            : `Using isolated fallback data: ${error}`}
+        </div>
+      )}
       <div className="grid gap-4 lg:grid-cols-3">
-        {opportunities.map((opportunity) => (
+        {opportunityRows.map((opportunity) => (
           <SurfaceCard
             key={opportunity.id}
             className="p-5 transition hover:-translate-y-0.5 hover:shadow-md"

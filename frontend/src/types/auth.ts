@@ -16,6 +16,7 @@ export interface AuthContextValue {
   user: User | null
   profile: UserProfile | null
   loading: boolean
+  authError: string | null
   signInWithEmail: (email: string, password: string) => Promise<UserProfile>
   signUpWithEmail: (email: string, password: string, displayName: string) => Promise<void>
   signInWithGoogle: () => Promise<UserProfile>

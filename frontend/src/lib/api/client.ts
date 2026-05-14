@@ -15,8 +15,20 @@ export class ApiError extends Error {
 
 async function getAuthHeader(): Promise<Record<string, string>> {
   const user = auth.currentUser
-  if (!user) return {}
+  if (!user) {
+    if (process.env.NODE_ENV === 'development') {
+      console.debug('[apiFetch] auth token', { present: false, reason: 'no Firebase currentUser' })
+    }
+    return {}
+  }
   const token = await user.getIdToken()
+  if (process.env.NODE_ENV === 'development') {
+    console.debug('[apiFetch] auth token', {
+      present: token.length > 0,
+      userId: user.uid,
+      email: user.email,
+    })
+  }
   return { Authorization: `Bearer ${token}` }
 }
 
@@ -32,8 +44,13 @@ export async function apiFetch<T = unknown>(path: string, init: ApiFetchInit = {
   const { body, headers, ...rest } = init
   const authHeader = await getAuthHeader()
   const hasBody = body !== undefined
+  const url = `${API_BASE_URL}${path}`
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  if (process.env.NODE_ENV === 'development') {
+    console.debug('[apiFetch] request', { url, method: rest.method ?? 'GET' })
+  }
+
+  const response = await fetch(url, {
     ...rest,
     headers: {
       ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
@@ -49,6 +66,14 @@ export async function apiFetch<T = unknown>(path: string, init: ApiFetchInit = {
     : await response.text()
 
   if (!response.ok) {
+    if (process.env.NODE_ENV === 'development') {
+      console.error('[apiFetch] non-2xx response', {
+        url,
+        status: response.status,
+        body: parsed,
+      })
+    }
+
     const message =
       typeof parsed === 'object' && parsed && 'message' in parsed
         ? String((parsed as { message: unknown }).message)
@@ -56,5 +81,29 @@ export async function apiFetch<T = unknown>(path: string, init: ApiFetchInit = {
     throw new ApiError(response.status, parsed, message)
   }
 
+  if (process.env.NODE_ENV === 'development') {
+    console.debug('[apiFetch] response', {
+      url,
+      status: response.status,
+      itemCount: getItemCount(parsed),
+      hasNextPage: hasNextPageToken(parsed),
+    })
+  }
+
   return parsed as T
+}
+
+function getItemCount(body: unknown): number | undefined {
+  if (typeof body !== 'object' || body === null || !('items' in body)) {
+    return undefined
+  }
+  const items = (body as { items?: unknown }).items
+  return Array.isArray(items) ? items.length : undefined
+}
+
+function hasNextPageToken(body: unknown): boolean | undefined {
+  if (typeof body !== 'object' || body === null || !('nextPageToken' in body)) {
+    return undefined
+  }
+  return Boolean((body as { nextPageToken?: unknown }).nextPageToken)
 }

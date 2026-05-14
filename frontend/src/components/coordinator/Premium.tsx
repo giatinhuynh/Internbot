@@ -113,10 +113,10 @@ export function AIInsightCard({
   href?: string
 }) {
   const content = (
-    <SurfaceCard className="relative overflow-hidden border-purple-200 bg-gradient-to-br from-purple-50 via-white to-red-50 p-5 shadow-purple-100/70">
-      <div className="pointer-events-none absolute -top-10 -right-10 h-28 w-28 rounded-full bg-purple-300/20 blur-2xl" />
+    <SurfaceCard className="relative overflow-hidden border-red-100 bg-gradient-to-br from-white via-white to-red-50 p-5 shadow-slate-200/70">
+      <div className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-red-700" />
       <div className="flex items-start gap-4">
-        <div className="rounded-2xl bg-purple-600 p-3 text-white shadow-sm">
+        <div className="rounded-2xl bg-slate-950 p-3 text-white shadow-sm">
           <BrainCircuit className="h-5 w-5" />
         </div>
         <div className="min-w-0 flex-1">
@@ -130,7 +130,7 @@ export function AIInsightCard({
           </div>
           <p className="mt-2 text-sm leading-6 text-slate-600">{insight}</p>
         </div>
-        {href && <ArrowRight className="mt-1 h-4 w-4 text-purple-700" />}
+        {href && <ArrowRight className="mt-1 h-4 w-4 text-red-700" />}
       </div>
     </SurfaceCard>
   )

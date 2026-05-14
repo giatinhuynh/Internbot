@@ -1,3 +1,5 @@
+'use client'
+
 import { CalendarDays, Plus, Sparkles } from 'lucide-react'
 import { PendingActionButton } from '@/components/coordinator/PendingActionButton'
 import {
@@ -8,8 +10,31 @@ import {
 } from '@/components/coordinator/Premium'
 import { StatusBadge } from '@/components/coordinator/StatusBadge'
 import { semesterInventory } from '@/lib/coordinator/mockData'
+import { useCoordinatorApiResource } from '@/hooks/useCoordinatorApiResource'
+import { listSemesters } from '@/lib/coordinator/api'
+import { mapSemesterToInventory } from '@/lib/coordinator/apiMappers'
 
 export default function CoordinatorSemestersPage() {
+  const {
+    data: semesters,
+    loading,
+    error,
+    source,
+  } = useCoordinatorApiResource(
+    async () => {
+      if (process.env.NODE_ENV === 'development') {
+        console.debug(
+          '[coordinator/semesters] backend filters: limit only; display filters are client-side'
+        )
+      }
+      const response = await listSemesters({ limit: 100 })
+      return response.items.map(mapSemesterToInventory)
+    },
+    semesterInventory,
+    'semesters',
+    { emptyData: [] }
+  )
+
   return (
     <div className="space-y-6">
       <CoordinatorPageHeader
@@ -53,10 +78,17 @@ export default function CoordinatorSemestersPage() {
         />
       </div>
       <AIInsightCard
-        title="AI Recommendations"
+        title={`AI Recommendations (${source === 'api' ? 'API-backed semesters' : 'fallback semesters'})`}
         confidence={87}
         insight="Semester 2 should open coordinator review capacity one week earlier based on current contract turnaround and projected application volume."
       />
+      {(loading || error) && (
+        <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+          {loading
+            ? 'Loading semesters from the workflow API...'
+            : `Using isolated fallback data: ${error}`}
+        </div>
+      )}
       <SurfaceCard className="overflow-hidden">
         <div className="border-b border-slate-200 px-5 py-4">
           <h2 className="text-lg font-bold text-slate-950">Semester Inventory</h2>
@@ -83,7 +115,7 @@ export default function CoordinatorSemestersPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {semesterInventory.map((semester) => (
+              {semesters.map((semester) => (
                 <tr key={semester.name} className="hover:bg-slate-50">
                   <td className="px-5 py-4 font-bold text-slate-950">{semester.name}</td>
                   <td className="px-5 py-4">
@@ -100,7 +132,7 @@ export default function CoordinatorSemestersPage() {
         </div>
       </SurfaceCard>
       <div className="grid gap-4 md:grid-cols-3">
-        {semesterInventory.map((semester) => (
+        {semesters.map((semester) => (
           <SurfaceCard key={semester.name} className="p-5">
             <CalendarDays className="h-5 w-5 text-red-700" />
             <h2 className="mt-4 font-bold text-slate-950">{semester.name}</h2>
