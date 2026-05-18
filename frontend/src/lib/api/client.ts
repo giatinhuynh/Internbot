@@ -31,12 +31,12 @@ export async function apiFetch<T = unknown>(path: string, init: ApiFetchInit = {
 
   const { body, headers, ...rest } = init
   const hasBody = body !== undefined
-  console.log('API URL:', process.env.NEXT_PUBLIC_API_URL)
-  console.log('Auth header:', await getAuthHeader(false))
+  // console.log('API URL:', process.env.NEXT_PUBLIC_API_URL)
+  // console.log('Auth header:', await getAuthHeader(false))
 
   const send = async (forceRefresh: boolean) => {
     const authHeader = await getAuthHeader(forceRefresh)
-    console.log('Fetching:', `${API_BASE_URL}${path}`)
+    // console.log('Fetching:', `${API_BASE_URL}${path}`)
     return fetch(`${API_BASE_URL}${path}`, {
       ...rest,
       headers: {
