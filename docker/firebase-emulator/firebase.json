@@ -11,13 +11,6 @@
     "codebase": "default",
     "ignore": ["node_modules", ".git", "tests", "*.test.ts"]
   },
-  "hosting": {
-    "source": "../../frontend",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "frameworksBackend": {
-      "region": "australia-southeast1"
-    }
-  },
   "emulators": {
     "auth": {
       "host": "0.0.0.0",

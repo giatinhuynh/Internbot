@@ -26,7 +26,7 @@ export default function CoordinatorContractsPage() {
     <div className="space-y-6">
       <CoordinatorPageHeader
         eyebrow="Approval Queue"
-        title="Contract Approvals"
+        title="Applications"
         description="Review placement agreements with AI compliance checks, risk indicators, and coordinator audit context."
       />
 

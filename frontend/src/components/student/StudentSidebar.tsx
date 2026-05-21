@@ -19,7 +19,7 @@ const navItems = [
     label: 'Self-Sourced Internships',
     icon: BriefcaseBusiness,
   },
-  { href: '/student/contracts', label: 'Contracts', icon: FileCheck2 },
+  { href: '/student/contracts', label: 'Applications', icon: FileCheck2 },
   { href: '/student/opportunities', label: 'Opportunities', icon: GraduationCap },
   { href: '/student/notifications', label: 'Notifications', icon: Bell },
 ]
