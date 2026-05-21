@@ -19,9 +19,11 @@ services:
       # Use repo files at runtime (rules + indexes live under docker/firebase-emulator/firebase/)
       - ./docker/firebase-emulator/firebase.json:/workspace/firebase.json:ro
       - ./docker/firebase-emulator/firebase:/workspace/firebase:ro
-      # Mount backend so the Functions emulator can load compiled JS from lib/ and its node_modules.
-      # Must run `pnpm --filter backend build` before `docker compose up`.
-      - ./backend:/workspace/backend:ro
+      # Mount only the compiled output — node_modules is installed inside the image at build time
+      # (pnpm on Windows creates junction points, not Unix symlinks, so host node_modules can't
+      # be volume-mounted into a Linux container). Run `pnpm --filter backend build` before
+      # `docker compose up` to ensure lib/ is up to date.
+      - ./backend/lib:/workspace/backend/lib:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:4000"]
       interval: 10s

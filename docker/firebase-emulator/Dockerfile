@@ -14,14 +14,22 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     apt-get update && apt-get install -y --no-install-recommends temurin-21-jre && \
     rm -rf /var/lib/apt/lists/*
 
-# Install Firebase CLI globally
-RUN npm install -g firebase-tools@latest
+# Install Firebase CLI and pnpm globally
+RUN npm install -g firebase-tools@latest pnpm@10
 
 WORKDIR /workspace
 
 # Config + rules/indexes referenced by firebase.json (paths like firebase/*.rules)
 COPY docker/firebase-emulator/firebase.json ./
 COPY docker/firebase-emulator/firebase ./firebase
+
+# Install backend production dependencies inside the image using pnpm.
+# The Windows host uses junction points instead of Unix symlinks, so mounting
+# the host node_modules into a Linux container does not work. We instead install
+# inside the image and mount only the compiled lib/ at runtime.
+COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
+COPY backend/package.json ./backend/
+RUN pnpm install --filter backend --prod --frozen-lockfile --ignore-scripts
 
 # Create the emulator data directory
 RUN mkdir -p .emulator-data
