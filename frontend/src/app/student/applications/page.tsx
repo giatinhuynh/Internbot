@@ -30,7 +30,7 @@ export default function CoordinatorContractsPage() {
         description="Review placement agreements with AI compliance checks, risk indicators, and coordinator audit context."
       />
 
-      <Suspense fallback={<div className="text-sm text-black/50">Loading contracts...</div>}>
+      <Suspense fallback={<div className="text-sm text-black/50">Loading applications...</div>}>
         <ContractsList />
       </Suspense>
     </div>

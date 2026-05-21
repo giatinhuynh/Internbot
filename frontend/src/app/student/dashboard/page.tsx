@@ -22,6 +22,7 @@ import {
 } from '@/components/student/Premium'
 
 import { StatusBadge, type CoordinatorStatus } from '@/components/student/StatusBadge'
+import { useAuth } from '@/hooks/useAuth'
 import { UsersService, InternshipsService, NotificationsService } from '@/lib/api/openapi-client'
 import type {
   StudentUserResponse,
@@ -33,6 +34,7 @@ const kpiIcons = [Users, Clock3, Send, CheckCircle2, AlertTriangle] as const
 const kpiTones = ['dark', 'light', 'red', 'dark', 'red'] as const
 
 export default function StudentDashboardPage() {
+  const { user: authUser, loading: authLoading } = useAuth()
   const [user, setUser] = useState<StudentUserResponse | null>(null)
   const [internships, setInternships] = useState<InternshipListItemResponse[]>([])
   const [notifications, setNotifications] = useState<NotificationResponse[]>([])
@@ -41,6 +43,9 @@ export default function StudentDashboardPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (authLoading) return
+    let active = true
+
     const loadData = async () => {
       try {
         setLoading(true)
@@ -50,6 +55,7 @@ export default function StudentDashboardPage() {
           NotificationsService.listNotifications('true', 5),
         ])
 
+        if (!active) return
         if (profileRes.role === 'student') {
           setUser(profileRes)
         }
@@ -57,14 +63,17 @@ export default function StudentDashboardPage() {
         setNotifications(notifRes.items)
         setUnreadCount(notifRes.unreadCount)
       } catch (err: any) {
-        setError(err.message || 'Failed to load dashboard')
+        if (active) setError(err.message || 'Failed to load dashboard')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
 
     loadData()
-  }, [])
+    return () => {
+      active = false
+    }
+  }, [authLoading])
 
   const total = internships.length
   const applied = internships.filter((i) => i.status === 'applied').length
@@ -128,7 +137,7 @@ export default function StudentDashboardPage() {
         description="Track internships, opportunities, and submissions in your student portal."
         actions={
           <>
-            <PillButton href="/student/contracts" variant="secondary">
+            <PillButton href="/student/applications" variant="secondary">
               View applications
             </PillButton>
             <PillButton href="/student/opportunities">Browse opportunities</PillButton>
@@ -146,7 +155,7 @@ export default function StudentDashboardPage() {
           },
           {
             title: 'My applications',
-            href: '/student/contracts',
+            href: '/student/applications',
             icon: FileCheck2,
           },
           {
@@ -241,7 +250,7 @@ export default function StudentDashboardPage() {
                   </div>
 
                   <Link
-                    href="/student/contracts"
+                    href="/student/applications"
                     className="text-sm font-bold text-red-700 hover:text-red-800"
                   >
                     View all

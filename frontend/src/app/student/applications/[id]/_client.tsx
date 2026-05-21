@@ -60,7 +60,7 @@ export default function StudentContractDetailPage() {
         const data = await InternshipsService.getInternship(id)
         if (active) setInternship(data)
       } catch (err: unknown) {
-        if (active) setError(err instanceof Error ? err.message : 'Failed to load contract')
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load application')
       } finally {
         if (active) setLoading(false)
       }
@@ -75,17 +75,17 @@ export default function StudentContractDetailPage() {
   return (
     <div className="space-y-6">
       <CoordinatorPageHeader
-        eyebrow="My Contract"
+        eyebrow="My Application"
         title={loading ? 'Loading...' : (internship?.opportunityJobTitle ?? 'Not found')}
         description={
-          loading ? 'Fetching contract details...' : (internship?.opportunityEmployerName ?? '')
+          loading ? 'Fetching application details...' : (internship?.opportunityEmployerName ?? '')
         }
         actions={
           <Link
             className="rounded-xl border border-black/20 bg-white px-4 py-2 text-sm font-bold text-black hover:bg-black/5"
-            href="/student/contracts"
+            href="/student/applications"
           >
-            Back to contracts
+            Back to applications
           </Link>
         }
       />
@@ -182,7 +182,7 @@ export default function StudentContractDetailPage() {
 
           <aside className="space-y-6 xl:sticky xl:top-6 xl:self-start">
             <AIInsightCard
-              title="Contract Status"
+              title="Application Status"
               confidence={
                 internship.status === 'offer_approved'
                   ? 100

@@ -4,46 +4,29 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { ArrowRight, LifeBuoy, ScrollText } from 'lucide-react'
+import { ArrowRight, GraduationCap, LifeBuoy } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { useAuth } from '@/hooks/useAuth'
-import {
-  coordinatorPreviewEmail,
-  coordinatorPreviewPassword,
-  hasCoordinatorPreviewSession,
-  isCoordinatorLoginPath,
-  isCoordinatorPreviewCredentials,
-  isCoordinatorPreviewEnabled,
-  isCoordinatorRole,
-  setCoordinatorPreviewSession,
-} from '@/lib/coordinator/auth'
 
-const coordinatorLoginSchema = z.object({
-  identifier: z.string().min(1, 'Email or username is required'),
+const studentLoginSchema = z.object({
+  email: z.string().email('Enter a valid email address'),
   password: z.string().min(1, 'Password is required'),
 })
 
-type CoordinatorLoginInput = z.infer<typeof coordinatorLoginSchema>
+type StudentLoginInput = z.infer<typeof studentLoginSchema>
 
-const coordinatorAccessError = 'This account does not have coordinator access.'
+const studentAccessError = 'This account does not have student access.'
 
-function getCoordinatorRedirectTarget() {
-  if (typeof window === 'undefined') {
-    return '/coordinator/dashboard'
-  }
-
+function getStudentRedirectTarget() {
+  if (typeof window === 'undefined') return '/student/dashboard'
   const redirect = new URLSearchParams(window.location.search).get('redirect')
-
-  if (!redirect || !redirect.startsWith('/coordinator') || isCoordinatorLoginPath(redirect)) {
-    return '/coordinator/dashboard'
-  }
-
+  if (!redirect || !redirect.startsWith('/student')) return '/student/dashboard'
   return redirect
 }
 
-export default function CoordinatorLoginPage() {
+export default function StudentLoginPage() {
   const router = useRouter()
   const { user, profile, loading, signInWithEmail, signOut } = useAuth()
   const [accessError, setAccessError] = useState<string | null>(null)
@@ -52,56 +35,34 @@ export default function CoordinatorLoginPage() {
     register,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<CoordinatorLoginInput>({
-    resolver: zodResolver(coordinatorLoginSchema),
+  } = useForm<StudentLoginInput>({
+    resolver: zodResolver(studentLoginSchema),
   })
 
   useEffect(() => {
-    if (hasCoordinatorPreviewSession()) {
-      router.replace(getCoordinatorRedirectTarget())
-      return
-    }
     if (loading || !user || !profile) return
-    if (isCoordinatorRole(profile.role)) {
-      router.replace(getCoordinatorRedirectTarget())
+    if (profile.role === 'student') {
+      router.replace(getStudentRedirectTarget())
       return
     }
     void signOut()
-    queueMicrotask(() => setAccessError(coordinatorAccessError))
+    queueMicrotask(() => setAccessError(studentAccessError))
   }, [user, profile, loading, router, signOut])
 
   const existingUserAccessError =
-    !loading && user && profile && !isCoordinatorRole(profile.role) ? coordinatorAccessError : null
+    !loading && user && profile && profile.role !== 'student' ? studentAccessError : null
   const visibleAccessError = accessError ?? existingUserAccessError
 
-  const onSubmit = async (data: CoordinatorLoginInput) => {
+  const onSubmit = async (data: StudentLoginInput) => {
     setAccessError(null)
-    const identifier = data.identifier.trim()
-
-    if (isCoordinatorPreviewCredentials(identifier, data.password)) {
-      // Development-only/demo-only: local coordinator preview, separate from Firebase/backend auth.
-      setCoordinatorPreviewSession()
-      router.push('/coordinator/dashboard')
-      return
-    }
-
     try {
-      await signInWithEmail(identifier, data.password)
-      setAccessError('Signing in. Checking coordinator access...')
+      await signInWithEmail(data.email, data.password)
+      setAccessError('Signing in. Checking student access...')
     } catch (error) {
-      const message =
-        error instanceof Error
-          ? error.message
-          : 'Invalid coordinator credentials or profile configuration.'
+      const message = error instanceof Error ? error.message : 'Invalid credentials.'
       setAccessError(message)
       toast.error(message)
     }
-  }
-
-  const handleDemoSignIn = async () => {
-    // Development-only/demo-only: explicit local preview path, separate from real Firebase credentials.
-    setCoordinatorPreviewSession()
-    router.push('/coordinator/dashboard')
   }
 
   return (
@@ -121,13 +82,13 @@ export default function CoordinatorLoginPage() {
         <div className="rounded-lg border border-white/20 bg-white/12 p-6 shadow-2xl shadow-black/45 backdrop-blur-xl transition-transform duration-300 sm:p-8 md:hover:-translate-y-0.5">
           <div className="text-center">
             <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-red-700 text-white shadow-lg ring-1 shadow-red-950/30 ring-white/20">
-              <ScrollText className="h-7 w-7" />
+              <GraduationCap className="h-7 w-7" />
             </div>
             <p className="mt-4 text-sm font-semibold tracking-[0.2em] text-red-100 uppercase">
               Internbot
             </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight">Staff Login</h1>
-            <p className="mt-2 text-sm text-zinc-200">Access the administrative dashboard</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">Student Login</h1>
+            <p className="mt-2 text-sm text-zinc-200">Sign in with your RMIT student account</p>
           </div>
 
           {visibleAccessError && (
@@ -136,39 +97,20 @@ export default function CoordinatorLoginPage() {
             </div>
           )}
 
-          {isCoordinatorPreviewEnabled() && (
-            <div className="mt-6 rounded-md border border-white/15 bg-white/10 px-3 py-2 text-xs text-zinc-300">
-              <span className="font-semibold text-red-100">Local development preview mode</span>
-              <span className="block sm:inline">
-                {' '}
-                Use {coordinatorPreviewEmail} / {coordinatorPreviewPassword}.
-              </span>
-              <button
-                type="button"
-                onClick={handleDemoSignIn}
-                className="ml-2 font-semibold text-red-100 underline-offset-2 hover:text-white hover:underline"
-              >
-                Preview as coordinator
-              </button>
-            </div>
-          )}
-
           <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-5">
             <div className="space-y-2">
-              <label htmlFor="identifier" className="text-sm font-medium text-zinc-100">
-                Staff Email
+              <label htmlFor="email" className="text-sm font-medium text-zinc-100">
+                Student Email
               </label>
               <input
-                id="identifier"
-                type="text"
+                id="email"
+                type="email"
                 autoComplete="username"
                 className="h-11 w-full rounded-md border border-white/20 bg-white/[0.92] px-3 text-sm text-zinc-950 shadow-sm transition outline-none placeholder:text-zinc-500 hover:bg-white focus:border-red-300 focus:ring-2 focus:ring-red-400/70"
-                placeholder="coordinator@rmit.edu.au"
-                {...register('identifier')}
+                placeholder="s1234567@student.rmit.edu.au"
+                {...register('email')}
               />
-              {errors.identifier && (
-                <p className="text-xs text-red-500">{errors.identifier.message}</p>
-              )}
+              {errors.email && <p className="text-xs text-red-500">{errors.email.message}</p>}
             </div>
 
             <div className="space-y-2">
@@ -203,7 +145,7 @@ export default function CoordinatorLoginPage() {
                 'Signing in...'
               ) : (
                 <>
-                  Sign in with Staff ID
+                  Sign in
                   <ArrowRight className="h-4 w-4" />
                 </>
               )}

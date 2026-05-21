@@ -24,7 +24,7 @@ export default function CoordinatorAIAdvisorPage() {
               href="/coordinator/contracts?status=flagged"
               className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50"
             >
-              Flagged contracts
+              Flagged applications
             </Link>
             <Link
               href="/coordinator/audits"
@@ -46,7 +46,7 @@ export default function CoordinatorAIAdvisorPage() {
           progress={88}
         />
         <KPIStatCard
-          title="Flagged contracts"
+          title="Flagged applications"
           value="6"
           detail="High-priority review queue"
           icon={FileWarning}
@@ -76,7 +76,7 @@ export default function CoordinatorAIAdvisorPage() {
           <AIInsightCard
             title="Executive AI Summary"
             confidence={93}
-            insight="The current review cycle is healthy, but contract compliance and remote supervision remain the dominant risk clusters. Batch low-risk approvals can reduce queue pressure by an estimated 22%."
+            insight="The current review cycle is healthy, but application compliance and remote supervision remain the dominant risk clusters. Batch low-risk approvals can reduce queue pressure by an estimated 22%."
           />
 
           <div className="grid gap-4 lg:grid-cols-3">

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { Bell, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
 
+import { useAuth } from '@/hooks/useAuth'
 import { NotificationsService } from '@/lib/api/openapi-client'
 import type { NotificationResponse } from '@/lib/api/openapi-client'
 
@@ -46,33 +47,42 @@ function SurfaceCard({
 }
 
 function notifHref(notif: NotificationResponse): string {
-  if (notif.relatedInternshipId) return `/student/contracts/${notif.relatedInternshipId}`
+  if (notif.relatedInternshipId) return `/student/applications/${notif.relatedInternshipId}`
   if (notif.relatedOpportunityId) return `/student/opportunities`
   if (notif.relatedTicketId) return `/student/tickets/${notif.relatedTicketId}`
   return '#'
 }
 
 export default function StudentNotificationsPage() {
+  const { user, loading: authLoading } = useAuth()
   const [items, setItems] = useState<NotificationResponse[]>([])
   const [unreadCount, setUnreadCount] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (authLoading) return
+    let active = true
+
     const load = async () => {
       try {
         setLoading(true)
         const res = await NotificationsService.listNotifications()
-        setItems(res.items)
-        setUnreadCount(res.unreadCount)
+        if (active) {
+          setItems(res.items)
+          setUnreadCount(res.unreadCount)
+        }
       } catch (err: any) {
-        setError(err.message || 'Failed to load notifications')
+        if (active) setError(err.message || 'Failed to load notifications')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
     load()
-  }, [])
+    return () => {
+      active = false
+    }
+  }, [authLoading])
 
   const handleMarkAllRead = async () => {
     try {

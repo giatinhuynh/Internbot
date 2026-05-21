@@ -9,6 +9,7 @@ import { FilterBar } from '@/components/student/FilterBar'
 import { Pagination } from '@/components/student/Pagination'
 import { StatusBadge, type CoordinatorStatus } from '@/components/student/StatusBadge'
 import { AnalyticsStrip } from '@/components/student/Premium'
+import { useAuth } from '@/hooks/useAuth'
 import { InternshipsService } from '@/lib/api/openapi-client'
 import type { InternshipListItemResponse } from '@/lib/api/openapi-client'
 
@@ -72,6 +73,7 @@ const statusOptions = [
 ]
 
 export function ContractsList() {
+  const { user, loading: authLoading } = useAuth()
   const searchParams = useSearchParams()
   const params = new URLSearchParams(searchParams)
 
@@ -86,19 +88,25 @@ export function ContractsList() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    if (authLoading) return
+    let active = true
+
     const load = async () => {
       try {
         setLoading(true)
         const res = await InternshipsService.listInternships()
-        setInternships(res.items)
+        if (active) setInternships(res.items)
       } catch (err: any) {
-        setError(err.message || 'Failed to load applications')
+        if (active) setError(err.message || 'Failed to load applications')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
     load()
-  }, [])
+    return () => {
+      active = false
+    }
+  }, [authLoading])
 
   const filtered = internships
     .filter((i) => matchesParam(i.status, status))
@@ -220,7 +228,7 @@ export function ContractsList() {
                   </td>
                   <td className="p-3">
                     <Link
-                      href={`/student/contracts/${i.id}`}
+                      href={`/student/applications/${i.id}`}
                       className="text-red-700 underline hover:text-red-800"
                     >
                       View

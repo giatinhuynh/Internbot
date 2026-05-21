@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Sparkles } from 'lucide-react'
 
+import { useAuth } from '@/hooks/useAuth'
 import { SemestersService, UsersService } from '@/lib/api/openapi-client'
 import type { SemesterResponse } from '@/lib/api/openapi-client'
 
@@ -15,6 +16,7 @@ const CONFLICT_MESSAGES: Record<string, string> = {
 }
 
 export default function StudentSemestersPage() {
+  const { user: authUser, loading: authLoading } = useAuth()
   const router = useRouter()
   const [semesters, setSemesters] = useState<SemesterResponse[]>([])
   const [selectedSemester, setSelectedSemester] = useState<string | null>(null)
@@ -26,29 +28,36 @@ export default function StudentSemestersPage() {
 
   // 1. Load semesters + user profile
   useEffect(() => {
+    if (authLoading) return
+    let active = true
+
     const loadData = async () => {
       try {
         setLoading(true)
 
-        const [semesterRes, user] = await Promise.all([
+        const [semesterRes, userProfile] = await Promise.all([
           SemestersService.listSemesters(['active']),
           UsersService.getMyProfile(),
         ])
 
+        if (!active) return
         setSemesters(semesterRes.items)
 
-        if (user.role === 'student') {
-          setSelectedSemester(user.studentProfile?.semesterId ?? null)
+        if (userProfile.role === 'student') {
+          setSelectedSemester(userProfile.studentProfile?.semesterId ?? null)
         }
       } catch (err: any) {
-        setError(err.message || 'Failed to load semesters')
+        if (active) setError(err.message || 'Failed to load semesters')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
 
     loadData()
-  }, [])
+    return () => {
+      active = false
+    }
+  }, [authLoading])
 
   // 2. Confirm selection
   const confirmSelection = async () => {
