@@ -14,12 +14,12 @@ import { getAuth, type Auth } from 'firebase-admin/auth'
  *     auth middleware
  *
  * Prerequisites: `pnpm run emulator` must be running
- *   - Firestore → localhost:8080
+ *   - Firestore → localhost:8090
  *   - Firebase Auth → localhost:9099
  */
 
 const EMULATOR_PROJECT_ID = process.env['FIREBASE_PROJECT_ID'] ?? 'demo-internbot'
-const FIRESTORE_HOST = process.env['FIRESTORE_EMULATOR_HOST'] ?? 'localhost:8080'
+const FIRESTORE_HOST = process.env['FIRESTORE_EMULATOR_HOST'] ?? 'localhost:8090'
 const AUTH_HOST = process.env['FIREBASE_AUTH_EMULATOR_HOST'] ?? 'localhost:9099'
 const STORAGE_HOST = process.env['FIREBASE_STORAGE_EMULATOR_HOST'] ?? 'localhost:9199'
 

@@ -1,5 +1,5 @@
 # Firebase Emulator image
-# Provides: Auth (9099), Firestore (8080), Storage (9199), Functions (5001), UI (4000)
+# Provides: Auth (9099), Firestore (8090), Storage (9199), Functions (5001), UI (4000)
 FROM node:22-slim
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -26,7 +26,7 @@ COPY docker/firebase-emulator/firebase ./firebase
 # Create the emulator data directory
 RUN mkdir -p .emulator-data
 
-EXPOSE 4000 5001 8080 9099 9199
+EXPOSE 4000 5001 8090 9099 9199
 
 # Emulator bind addresses: set in firebase.json (emulators.*.host). Newer firebase-tools rejects --host here.
 # Use FIREBASE_PROJECT_ID instead of .firebaserc so Terraform-managed projects do not need Firebase CLI project aliases.
