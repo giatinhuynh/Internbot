@@ -88,7 +88,7 @@ export function ContractsList() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (authLoading) return
+    if (authLoading || !user) return
     let active = true
 
     const load = async () => {
@@ -106,7 +106,7 @@ export function ContractsList() {
     return () => {
       active = false
     }
-  }, [authLoading])
+  }, [authLoading, user])
 
   const filtered = internships
     .filter((i) => matchesParam(i.status, status))

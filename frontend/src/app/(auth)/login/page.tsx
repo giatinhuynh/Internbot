@@ -4,9 +4,10 @@ import Link from 'next/link'
 import { useRedirectIfAuthed } from '@/hooks/useRequireAuth'
 import { AuthLogo } from '@/features/auth/components/AuthLogo'
 import { EmailPasswordLoginForm } from '@/features/auth/components/EmailPasswordLoginForm'
+import { getRedirectPath } from '@/features/auth/utils/redirect'
 
 export default function LoginPage() {
-  useRedirectIfAuthed()
+  useRedirectIfAuthed(getRedirectPath())
 
   return (
     <div className="relative isolate flex min-h-screen flex-col overflow-hidden bg-zinc-950 text-white">

@@ -61,7 +61,7 @@ export default function StudentNotificationsPage() {
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    if (authLoading) return
+    if (authLoading || !user) return
     let active = true
 
     const load = async () => {
@@ -82,7 +82,7 @@ export default function StudentNotificationsPage() {
     return () => {
       active = false
     }
-  }, [authLoading])
+  }, [authLoading, user])
 
   const handleMarkAllRead = async () => {
     try {
