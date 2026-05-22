@@ -90,6 +90,9 @@ export function createApp(options: AppOptions = {}): Express {
     options.hydratePlatformUser ?? createPlatformUserHydrator(userQueries, uow, idGenerator)
 
   const app = express()
+  // Trust the reverse proxy (Firebase Hosting rewrite / Functions emulator) so
+  // req.ip is populated from X-Forwarded-For instead of being undefined.
+  app.set('trust proxy', true)
   const authMiddleware = createAuthMiddleware(verifyToken, hydratePlatformUser)
 
   app.use(helmet())
