@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { Bell, CheckCircle2 } from 'lucide-react'
 import { toast } from 'sonner'
-import { CoordinatorPageHeader, SurfaceCard } from '@/components/coordinator/Premium'
+import { CoordinatorPageHeader, SurfaceCard } from '@/components/student/Premium'
 import { coordinatorNotifications } from '@/lib/coordinator/mockData'
 import { useCoordinatorApiResource } from '@/hooks/useCoordinatorApiResource'
 import {

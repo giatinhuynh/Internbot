@@ -5,7 +5,7 @@ import { RefreshCw } from 'lucide-react'
 import { useAuth } from '@/hooks/useAuth'
 import { auth } from '@/lib/firebase/client'
 import { apiFetch, ApiError } from '@/lib/api/client'
-import { CoordinatorPageHeader, SurfaceCard } from '@/components/coordinator/Premium'
+import { CoordinatorPageHeader, SurfaceCard } from '@/components/student/Premium'
 
 interface DebugEndpointResult {
   label: string

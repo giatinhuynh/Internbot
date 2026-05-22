@@ -19,8 +19,8 @@ import {
   PillButton,
   SurfaceCard,
   TimelineFeed,
-} from '@/components/coordinator/Premium'
-import { StatusBadge } from '@/components/coordinator/StatusBadge'
+} from '@/components/student/Premium'
+import { StatusBadge } from '@/components/student/StatusBadge'
 import {
   actionAlerts,
   dashboardKpis,

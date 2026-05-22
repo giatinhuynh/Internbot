@@ -1,7 +1,7 @@
 'use client'
 
 import { usePathname } from 'next/navigation'
-import { CoordinatorShell } from '@/components/coordinator/CoordinatorShell'
+import { CoordinatorShell } from '@/components/student/CoordinatorShell'
 import { isCoordinatorLoginPath } from '@/lib/coordinator/auth'
 import { useRequireCoordinatorAuth } from '@/lib/coordinator/useCoordinatorRouteGuard'
 

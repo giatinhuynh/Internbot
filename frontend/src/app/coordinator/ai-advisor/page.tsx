@@ -8,7 +8,7 @@ import {
   KPIStatCard,
   SurfaceCard,
   TimelineFeed,
-} from '@/components/coordinator/Premium'
+} from '@/components/student/Premium'
 import {
   aiAdvisorReports,
   aiComplianceChecks,

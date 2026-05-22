@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 
 import { OpportunitiesService } from '@/lib/api/openapi-client'
 import { CreateOpportunityRequest } from '@/api/models/CreateOpportunityRequest'
@@ -15,6 +16,7 @@ export default function Page() {
   const [descriptionText, setDescriptionText] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [noSemester, setNoSemester] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -27,6 +29,7 @@ export default function Page() {
     try {
       setSubmitting(true)
       setError(null)
+      setNoSemester(false)
 
       const opportunity = await OpportunitiesService.createOpportunity({
         employerName: employerName.trim(),
@@ -39,11 +42,11 @@ export default function Page() {
       router.push(`/student/self-sourced-internships/submission?id=${opportunity.id}`)
     } catch (err: any) {
       const reason: string | undefined = err.body?.error?.reason
-      setError(
-        reason === 'no_selected_semester'
-          ? 'You must select a semester before submitting an internship.'
-          : err.message || 'Failed to submit. Please try again.'
-      )
+      if (reason === 'student_has_no_selected_semester') {
+        setNoSemester(true)
+      } else {
+        setError(err.message || 'Failed to submit. Please try again.')
+      }
     } finally {
       setSubmitting(false)
     }
@@ -154,6 +157,14 @@ export default function Page() {
           </section>
 
           {/* ERROR */}
+          {noSemester && (
+            <div className="rounded-2xl bg-red-50 px-5 py-3 text-sm text-red-600">
+              You must select a semester before submitting.{' '}
+              <Link href="/student/semesters" className="font-semibold underline">
+                Select a semester
+              </Link>
+            </div>
+          )}
           {error && (
             <div className="rounded-2xl bg-red-50 px-5 py-3 text-sm text-red-600">{error}</div>
           )}
