@@ -21,13 +21,13 @@ function CoordinatorPageHeader({
   )
 }
 
-export default function CoordinatorContractsPage() {
+export default function StudentApplicationsPage() {
   return (
     <div className="space-y-6">
       <CoordinatorPageHeader
-        eyebrow="Approval Queue"
+        eyebrow="My Applications"
         title="Applications"
-        description="Review placement agreements with AI compliance checks, risk indicators, and coordinator audit context."
+        description="Track the status of your internship applications and offer submissions."
       />
 
       <Suspense fallback={<div className="text-sm text-black/50">Loading applications...</div>}>

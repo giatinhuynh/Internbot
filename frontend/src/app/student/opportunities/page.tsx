@@ -1,8 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import Link from 'next/link'
 import { BarChart3, BriefcaseBusiness, CalendarDays, Sparkles } from 'lucide-react'
+import { toast } from 'sonner'
 import { useAuth } from '@/hooks/useAuth'
 
 import {
@@ -63,6 +63,10 @@ export default function StudentOpportunitiesPage() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Apply state
+  const [applyingTo, setApplyingTo] = useState<string | null>(null)
+  const [applyError, setApplyError] = useState<string | null>(null)
+
   // Load semesters + pre-select the user's current semester.
   // Gated on `user` so it only runs after Firebase Auth has initialized —
   // otherwise OpenAPI.TOKEN returns '' and the API calls get a silent 401.
@@ -113,6 +117,25 @@ export default function StudentOpportunitiesPage() {
     }
     loadData()
   }, [confirmedSemesterId])
+
+  const applyToOpportunity = async (opportunityId: string) => {
+    setApplyingTo(opportunityId)
+    setApplyError(null)
+    try {
+      const internship = await InternshipsService.createInternship({ opportunityId })
+      setInternships((prev) => [...prev, internship as unknown as InternshipListItemResponse])
+      toast.success('Application submitted! View it in My Applications.')
+    } catch (err: any) {
+      const reason: string | undefined = err.body?.error?.reason
+      setApplyError(
+        reason === 'duplicate_application'
+          ? 'You have already applied to this opportunity.'
+          : (err.body?.error?.message ?? err.message ?? 'Failed to apply')
+      )
+    } finally {
+      setApplyingTo(null)
+    }
+  }
 
   const confirmSemester = async () => {
     if (!selectedSemester) {
@@ -295,6 +318,12 @@ export default function StudentOpportunitiesPage() {
         </div>
       )}
 
+      {applyError && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-600">
+          {applyError}
+        </div>
+      )}
+
       {!loading && opportunities.length === 0 && !error && (
         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-500">
           No opportunities available for your semester yet.
@@ -348,12 +377,14 @@ export default function StudentOpportunitiesPage() {
                     Applied
                   </span>
                 ) : opportunity.status === 'published' ? (
-                  <Link
-                    href={`/student/jobs/${opportunity.id}`}
-                    className="block w-full rounded-xl bg-red-600 py-2 text-center text-sm font-bold text-white hover:bg-red-700"
+                  <button
+                    type="button"
+                    onClick={() => applyToOpportunity(opportunity.id)}
+                    disabled={applyingTo === opportunity.id}
+                    className="block w-full rounded-xl bg-red-600 py-2 text-center text-sm font-bold text-white hover:bg-red-700 disabled:opacity-60"
                   >
-                    Apply
-                  </Link>
+                    {applyingTo === opportunity.id ? 'Applying...' : 'Apply'}
+                  </button>
                 ) : (
                   <span className="block w-full rounded-xl bg-slate-100 py-2 text-center text-sm font-semibold text-slate-400">
                     Not available
