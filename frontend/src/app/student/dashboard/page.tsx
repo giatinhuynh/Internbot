@@ -44,6 +44,7 @@ export default function StudentDashboardPage() {
 
   useEffect(() => {
     if (authLoading) return
+    if (!authUser) return
     let active = true
 
     const loadData = async () => {
@@ -73,7 +74,7 @@ export default function StudentDashboardPage() {
     return () => {
       active = false
     }
-  }, [authLoading])
+  }, [authLoading, authUser])
 
   const total = internships.length
   const applied = internships.filter((i) => i.status === 'applied').length

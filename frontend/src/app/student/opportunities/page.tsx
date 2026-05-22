@@ -67,7 +67,7 @@ export default function StudentOpportunitiesPage() {
   // Gated on `user` so it only runs after Firebase Auth has initialized —
   // otherwise OpenAPI.TOKEN returns '' and the API calls get a silent 401.
   useEffect(() => {
-    if (authLoading) return
+    if (authLoading || !user) return
     let active = true
 
     const load = async () => {
@@ -91,7 +91,7 @@ export default function StudentOpportunitiesPage() {
     return () => {
       active = false
     }
-  }, [authLoading])
+  }, [authLoading, user])
 
   // Load opportunities once the semester is confirmed
   useEffect(() => {

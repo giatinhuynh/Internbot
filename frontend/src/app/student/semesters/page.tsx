@@ -28,7 +28,7 @@ export default function StudentSemestersPage() {
 
   // 1. Load semesters + user profile
   useEffect(() => {
-    if (authLoading) return
+    if (authLoading || !authUser) return
     let active = true
 
     const loadData = async () => {
@@ -57,7 +57,7 @@ export default function StudentSemestersPage() {
     return () => {
       active = false
     }
-  }, [authLoading])
+  }, [authLoading, authUser])
 
   // 2. Confirm selection
   const confirmSelection = async () => {
