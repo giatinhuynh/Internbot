@@ -15,7 +15,7 @@ function getAdminApp(): App {
   }
 
   // Local emulator — no real credentials needed.
-  if (process.env.USE_EMULATOR === 'true') {
+  if (process.env.USE_EMULATOR?.trim() === 'true') {
     return initializeApp({ ...commonOptions, projectId: projectId ?? 'demo-project' })
   }
 

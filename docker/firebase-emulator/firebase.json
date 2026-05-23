@@ -7,16 +7,9 @@
     "rules": "firebase/storage.rules"
   },
   "functions": {
-    "source": "../../backend",
+    "source": "backend",
     "codebase": "default",
     "ignore": ["node_modules", ".git", "tests", "*.test.ts"]
-  },
-  "hosting": {
-    "source": "../../frontend",
-    "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
-    "frameworksBackend": {
-      "region": "australia-southeast1"
-    }
   },
   "emulators": {
     "auth": {
@@ -29,7 +22,7 @@
     },
     "firestore": {
       "host": "0.0.0.0",
-      "port": 8080
+      "port": 8090
     },
     "storage": {
       "host": "0.0.0.0",

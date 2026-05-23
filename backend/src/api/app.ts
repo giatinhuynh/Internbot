@@ -90,10 +90,18 @@ export function createApp(options: AppOptions = {}): Express {
     options.hydratePlatformUser ?? createPlatformUserHydrator(userQueries, uow, idGenerator)
 
   const app = express()
+  // Trust the reverse proxy (Firebase Hosting rewrite / Functions emulator) so
+  // req.ip is populated from X-Forwarded-For instead of being undefined.
+  app.set('trust proxy', true)
   const authMiddleware = createAuthMiddleware(verifyToken, hydratePlatformUser)
 
   app.use(helmet())
-  app.use(cors({ origin: process.env.CORS_ORIGIN ?? false }))
+  // `cors: true` on onRequest only applies in Cloud Run (production).
+  // In the local emulator the express cors middleware is the only guard,
+  // so fall back to allowing all origins outside of production.
+  const corsOrigin =
+    process.env.CORS_ORIGIN ?? (process.env.NODE_ENV !== 'production' ? true : false)
+  app.use(cors({ origin: corsOrigin }))
   app.use(globalLimiter as unknown as RequestHandler)
   app.use(express.json({ limit: '1mb' }))
   app.use(express.urlencoded({ extended: true, limit: '1mb' }))

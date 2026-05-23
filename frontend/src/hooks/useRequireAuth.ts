@@ -9,12 +9,15 @@ import { useAuth } from './useAuth'
  * /verify-email if signed in but the backend won't mint a platform user
  * yet (email not verified).
  */
+const DEV_BYPASS = process.env.NEXT_PUBLIC_DEV_AUTH_BYPASS === 'true'
+
 export function useRequireAuth(): { ready: boolean } {
   const { user, profile, loading, needsVerification } = useAuth()
   const router = useRouter()
   const pathname = usePathname()
 
   useEffect(() => {
+    if (DEV_BYPASS) return
     if (loading) return
     if (!user) {
       const redirect = pathname ? `?redirect=${encodeURIComponent(pathname)}` : ''
@@ -26,6 +29,7 @@ export function useRequireAuth(): { ready: boolean } {
     }
   }, [user, profile, loading, needsVerification, router, pathname])
 
+  if (DEV_BYPASS) return { ready: true }
   return { ready: !loading && !!user && !!profile }
 }
 
