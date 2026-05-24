@@ -1,11 +1,19 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
-import { AlertTriangle, FileText, Paperclip, UploadCloud, X } from 'lucide-react'
-import { CoordinatorPageHeader, SurfaceCard, TimelineFeed } from '@/components/student/Premium'
+import {
+  Check,
+  FileText,
+  MessageSquareText,
+  Paperclip,
+  RotateCcw,
+  UploadCloud,
+  X,
+} from 'lucide-react'
+import { CoordinatorPageHeader, SurfaceCard } from '@/components/student/Premium'
 import { StatusBadge, type StudentStatus } from '@/components/student/StatusBadge'
 import { Skeleton } from '@/components/ui/ContentSkeleton'
 import { InternshipsService } from '@/lib/api/openapi-client'
@@ -13,9 +21,7 @@ import type {
   InternshipResponse,
   CreateInternshipAttachmentUploadIntentRequest,
 } from '@/lib/api/openapi-client'
-import { apiFetch } from '@/lib/api/client'
-import type { InternshipActivityResponse } from '@/api/models/InternshipActivityResponse'
-import { formatDate, formatDatetime } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 
 const ACCEPTED_TYPES: Record<string, string> = {
   'application/pdf': 'pdf',
@@ -26,138 +32,141 @@ const ACCEPTED_TYPES: Record<string, string> = {
 }
 const MAX_BYTES = 25 * 1024 * 1024
 
-type StepStatus = 'completed' | 'in_progress' | 'pending' | 'changes_requested'
+type HStepStatus = 'completed' | 'in_progress' | 'pending' | 'changes_requested'
 
-interface WorkflowStep {
-  title: string
-  description: string
-  status: StepStatus
+interface HStep {
+  label: string
+  status: HStepStatus
 }
 
-function getWorkflowSteps(
-  status: InternshipResponse['status'],
-  hasFinalized: boolean
-): WorkflowStep[] {
+function getHorizontalSteps(status: InternshipResponse['status'], hasFinalized: boolean): HStep[] {
   return [
+    { label: 'Submitted', status: 'completed' },
     {
-      title: 'Application Submitted',
-      description: 'You have successfully applied to this opportunity.',
-      status: 'completed',
-    },
-    {
-      title: 'Submit Offer Documents',
-      description:
-        status === 'offer_changes_requested'
-          ? 'Your coordinator has requested changes. Update your documents and resubmit.'
-          : 'Upload your offer letter and submit to your coordinator for review.',
+      label: 'Documents',
       status:
         status === 'offer_changes_requested'
           ? 'changes_requested'
-          : status === 'applied'
-            ? hasFinalized
+          : ['offer_pending_review', 'offer_approved', 'rejected'].includes(status)
+            ? 'completed'
+            : hasFinalized
               ? 'in_progress'
-              : 'pending'
-            : 'completed',
+              : 'pending',
     },
     {
-      title: 'Coordinator Review',
-      description: 'Your coordinator will review your submitted offer documents.',
+      label: 'Review',
       status:
         status === 'offer_pending_review'
           ? 'in_progress'
-          : status === 'offer_approved' || status === 'rejected'
+          : ['offer_approved', 'rejected'].includes(status)
             ? 'completed'
             : 'pending',
     },
     {
-      title: 'Placement Confirmed',
-      description: 'Your internship placement has been approved and confirmed.',
+      label: 'Verification',
+      status: status === 'offer_approved' ? 'completed' : 'pending',
+    },
+    {
+      label: 'Approved',
       status: status === 'offer_approved' ? 'completed' : 'pending',
     },
   ]
 }
 
-const stepCircleClass: Record<StepStatus, string> = {
-  completed: 'bg-red-600 text-white border-red-600',
-  in_progress: 'border border-red-300 bg-red-50 text-red-600',
-  changes_requested: 'border border-amber-400 bg-amber-50 text-amber-600',
-  pending: 'border border-gray-200 bg-white text-gray-400',
-}
-
-function WorkflowTracker({
-  status,
+function ApplicationProgressCard({
+  internship,
   hasFinalized,
 }: {
-  status: InternshipResponse['status']
+  internship: InternshipResponse
   hasFinalized: boolean
 }) {
-  const steps = getWorkflowSteps(status, hasFinalized)
+  const steps = getHorizontalSteps(internship.status, hasFinalized)
+  const submissionAgeDays = Math.floor(
+    (Date.now() - new Date(internship.createdAt).getTime()) / (1000 * 60 * 60 * 24)
+  )
+
   return (
     <SurfaceCard className="p-5">
-      <p className="mb-1 text-[10px] font-bold tracking-[0.2em] text-red-600 uppercase">
-        Review Process
-      </p>
-      <h2 className="mb-5 text-base font-bold text-black">What happens next?</h2>
-
-      <div className="border-t border-gray-100 pt-5">
-        {steps.map((step, i) => (
-          <div key={step.title} className="flex gap-3">
-            <div className="flex flex-col items-center">
-              <div
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${stepCircleClass[step.status]}`}
-              >
-                {i + 1}
-              </div>
-              {i < steps.length - 1 && <div className="mt-1 h-8 w-px bg-gray-200" />}
-            </div>
-            <div className="pt-0.5 pb-5">
-              <p
-                className={`text-sm leading-none font-semibold ${
-                  step.status === 'pending' ? 'text-gray-400' : 'text-black'
-                }`}
-              >
-                {step.title}
-              </p>
-              <p className="mt-1 text-xs leading-5 text-gray-500">{step.description}</p>
-            </div>
+      <div className="flex gap-6">
+        <div className="min-w-0 flex-1">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <StatusBadge status={internship.status as StudentStatus} />
+            {['offer_pending_review', 'offer_changes_requested'].includes(internship.status) && (
+              <span className="inline-flex items-center rounded-full border border-black/20 bg-black/5 px-2.5 py-0.5 text-xs font-medium text-black/70">
+                Action required
+              </span>
+            )}
           </div>
-        ))}
+
+          <h2 className="text-base font-bold text-black">{internship.opportunityJobTitle}</h2>
+          <p className="mt-0.5 text-sm text-black/50">{internship.opportunityEmployerName}</p>
+
+          <div className="mt-5 flex items-start">
+            {steps.map((step, i) => (
+              <Fragment key={step.label}>
+                <div className="flex flex-col items-center gap-1.5">
+                  <div className="flex h-5 w-5 items-center justify-center">
+                    {step.status === 'in_progress' ? (
+                      <div className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-red-500">
+                        <div className="h-2 w-2 rounded-full bg-red-500" />
+                      </div>
+                    ) : step.status === 'changes_requested' ? (
+                      <div className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-amber-400">
+                        <div className="h-2 w-2 rounded-full bg-amber-400" />
+                      </div>
+                    ) : step.status === 'completed' ? (
+                      <div className="h-3.5 w-3.5 rounded-full border-2 border-gray-700 bg-white" />
+                    ) : (
+                      <div className="h-3.5 w-3.5 rounded-full border-2 border-gray-200 bg-white" />
+                    )}
+                  </div>
+                  <span
+                    className={`text-[10px] font-semibold ${
+                      step.status === 'pending' ? 'text-gray-400' : 'text-gray-700'
+                    }`}
+                  >
+                    {step.label}
+                  </span>
+                </div>
+                {i < steps.length - 1 && (
+                  <div
+                    className={`mx-1 mt-2.5 h-px flex-1 ${
+                      step.status === 'completed' ? 'bg-gray-800' : 'bg-gray-200'
+                    }`}
+                  />
+                )}
+              </Fragment>
+            ))}
+          </div>
+        </div>
+
+        <div className="shrink-0 space-y-4 border-l border-gray-100 pl-6">
+          <div>
+            <p className="text-[10px] font-bold tracking-[0.15em] text-gray-400 uppercase">
+              Case Owner
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-black">Coordinator queue</p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold tracking-[0.15em] text-gray-400 uppercase">
+              Last Updated
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-black">
+              {formatDate(internship.updatedAt)}
+            </p>
+          </div>
+          <div>
+            <p className="text-[10px] font-bold tracking-[0.15em] text-gray-400 uppercase">
+              Submission Age
+            </p>
+            <p className="mt-0.5 text-sm font-semibold text-black">
+              {submissionAgeDays} {submissionAgeDays === 1 ? 'day' : 'days'}
+            </p>
+          </div>
+        </div>
       </div>
     </SurfaceCard>
   )
-}
-
-function toTimelineItem(a: InternshipActivityResponse): {
-  title: string
-  description?: string
-  time: string
-  tone: 'red' | 'charcoal' | 'neutral'
-} {
-  const isCoord = a.authorRole === 'coordinator'
-  const labels: Record<string, string> = {
-    apply: 'Applied to opportunity',
-    submit_offer: 'Offer submitted for review',
-    comment: isCoord ? 'Coordinator commented' : 'You commented',
-    approve_offer: 'Offer approved by coordinator',
-    request_changes: 'Changes requested by coordinator',
-    reject: 'Offer rejected by coordinator',
-    edit: 'Offer details updated',
-  }
-  const tones: Record<string, 'red' | 'charcoal' | 'neutral'> = {
-    apply: 'neutral',
-    submit_offer: 'charcoal',
-    comment: 'neutral',
-    approve_offer: 'charcoal',
-    request_changes: 'red',
-    reject: 'red',
-    edit: 'neutral',
-  }
-  return {
-    title: labels[a.type] ?? a.type,
-    description: a.text ?? undefined,
-    time: formatDatetime(a.createdAt),
-    tone: tones[a.type] ?? 'neutral',
-  }
 }
 
 export default function ApplicationDetailClient() {
@@ -176,10 +185,6 @@ export default function ApplicationDetailClient() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null)
   const [deletingAttachmentId, setDeletingAttachmentId] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-
-  // Activity timeline state
-  const [activity, setActivity] = useState<InternshipActivityResponse[]>([])
-  const [activityLoading, setActivityLoading] = useState(false)
 
   // Offer submission state
   const [offerDate, setOfferDate] = useState('')
@@ -239,28 +244,6 @@ export default function ApplicationDetailClient() {
       clearTimeout(timer)
     }
   }, [user, id, internship, uploading])
-
-  useEffect(() => {
-    if (authLoading || !user || !id) return
-    let active = true
-    const run = async () => {
-      try {
-        setActivityLoading(true)
-        const data = await apiFetch<{ items: InternshipActivityResponse[] }>(
-          `/api/v1/internships/${id}/activity`
-        )
-        if (active) setActivity(data.items)
-      } catch {
-        // activity is supplementary — fail silently
-      } finally {
-        if (active) setActivityLoading(false)
-      }
-    }
-    run()
-    return () => {
-      active = false
-    }
-  }, [authLoading, user, id])
 
   const handleDeleteAttachment = async (attachmentId: string) => {
     if (!id) return
@@ -444,237 +427,251 @@ export default function ApplicationDetailClient() {
       )}
 
       {!loading && internship && (
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-          {/* Left column — main content */}
-          <div className="space-y-6">
-            {/* Offer Documents */}
-            <SurfaceCard className="p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="text-xl font-bold text-black">Offer Documents</h2>
-                  {internship.lastSubmittedAt && (
-                    <p className="mt-1 text-sm text-black/60">
-                      Last submitted {formatDate(internship.lastSubmittedAt)}
-                    </p>
-                  )}
-                </div>
-                <StatusBadge status={internship.status as StudentStatus} />
-              </div>
+        <>
+          <ApplicationProgressCard internship={internship} hasFinalized={hasFinalized} />
 
-              {internship.attachments.length === 0 ? (
-                <div className="mt-6 flex min-h-[120px] flex-col items-center justify-center rounded-2xl border border-dashed border-black/20 bg-black/5 p-6 text-center">
-                  <FileText className="h-10 w-10 text-black/30" />
-                  <p className="mt-3 text-sm text-black/50">No offer documents uploaded yet.</p>
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+            {/* Left column — main content */}
+            <div className="space-y-6">
+              {/* Offer Documents */}
+              <SurfaceCard className="p-6">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-bold text-black">Offer Documents</h2>
+                    {internship.lastSubmittedAt && (
+                      <p className="mt-1 text-sm text-black/60">
+                        Last submitted {formatDate(internship.lastSubmittedAt)}
+                      </p>
+                    )}
+                  </div>
+                  <StatusBadge status={internship.status as StudentStatus} />
                 </div>
-              ) : (
-                <div className="mt-4 space-y-2">
-                  {internship.attachments.map((att) => (
-                    <div
-                      key={att.id}
-                      className="flex items-center gap-3 rounded-2xl border border-black/20 bg-black/5 px-4 py-3"
-                    >
-                      <Paperclip className="h-4 w-4 shrink-0 text-black/30" />
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-black">
-                        {att.fileName ?? att.id}
-                      </span>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                          att.uploadStatus === 'finalized'
-                            ? 'bg-black/10 text-black'
-                            : 'bg-amber-50 text-amber-700'
-                        }`}
+
+                {internship.attachments.length === 0 ? (
+                  <div className="mt-6 flex min-h-[120px] flex-col items-center justify-center rounded-2xl border border-dashed border-black/20 bg-black/5 p-6 text-center">
+                    <FileText className="h-10 w-10 text-black/30" />
+                    <p className="mt-3 text-sm text-black/50">No offer documents uploaded yet.</p>
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-2">
+                    {internship.attachments.map((att) => (
+                      <div
+                        key={att.id}
+                        className="flex items-center gap-3 rounded-2xl border border-black/20 bg-black/5 px-4 py-3"
                       >
-                        {att.uploadStatus === 'finalized' ? 'Uploaded' : 'Confirming upload...'}
-                      </span>
-                      {canAct && (
+                        <Paperclip className="h-4 w-4 shrink-0 text-black/30" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-black">
+                          {att.fileName ?? att.id}
+                        </span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                            att.uploadStatus === 'finalized'
+                              ? 'bg-black/10 text-black'
+                              : 'bg-amber-50 text-amber-700'
+                          }`}
+                        >
+                          {att.uploadStatus === 'finalized' ? 'Uploaded' : 'Confirming upload...'}
+                        </span>
+                        {canAct && (
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAttachment(att.id)}
+                            disabled={deletingAttachmentId === att.id}
+                            aria-label={`Remove ${att.fileName ?? att.id}`}
+                            className="shrink-0 text-black/30 transition hover:text-red-600 disabled:opacity-40"
+                          >
+                            <X className="h-4 w-4" />
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Upload section */}
+                {canAct && (
+                  <div className="mt-4 space-y-3">
+                    {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
+
+                    {hasProcessing && !uploading && (
+                      <p className="text-xs text-amber-700">
+                        Waiting for your previous upload to confirm before you can add another
+                        document.
+                      </p>
+                    )}
+
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                      aria-label="Select offer document"
+                      className="hidden"
+                      onChange={handleFileSelect}
+                      disabled={uploading || hasProcessing}
+                    />
+
+                    {selectedFile ? (
+                      <div className="flex items-center gap-3 rounded-2xl border border-black/20 bg-black/5 px-4 py-3">
+                        <Paperclip className="h-4 w-4 shrink-0 text-black/40" />
+                        <span className="min-w-0 flex-1 truncate text-sm font-medium text-black">
+                          {selectedFile.name}
+                        </span>
                         <button
                           type="button"
-                          onClick={() => handleDeleteAttachment(att.id)}
-                          disabled={deletingAttachmentId === att.id}
-                          aria-label={`Remove ${att.fileName ?? att.id}`}
-                          className="shrink-0 text-black/30 transition hover:text-red-600 disabled:opacity-40"
+                          onClick={() => {
+                            setSelectedFile(null)
+                            setUploadError(null)
+                            if (fileInputRef.current) fileInputRef.current.value = ''
+                          }}
+                          className="shrink-0 text-black/30 hover:text-black/60"
+                          aria-label="Remove selected file"
                         >
                           <X className="h-4 w-4" />
                         </button>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Upload section */}
-              {canAct && (
-                <div className="mt-4 space-y-3">
-                  {uploadError && <p className="text-sm text-red-600">{uploadError}</p>}
-
-                  {hasProcessing && !uploading && (
-                    <p className="text-xs text-amber-700">
-                      Waiting for your previous upload to confirm before you can add another
-                      document.
-                    </p>
-                  )}
-
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                    aria-label="Select offer document"
-                    className="hidden"
-                    onChange={handleFileSelect}
-                    disabled={uploading || hasProcessing}
-                  />
-
-                  {selectedFile ? (
-                    <div className="flex items-center gap-3 rounded-2xl border border-black/20 bg-black/5 px-4 py-3">
-                      <Paperclip className="h-4 w-4 shrink-0 text-black/40" />
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium text-black">
-                        {selectedFile.name}
-                      </span>
+                      </div>
+                    ) : (
                       <button
                         type="button"
-                        onClick={() => {
-                          setSelectedFile(null)
-                          setUploadError(null)
-                          if (fileInputRef.current) fileInputRef.current.value = ''
-                        }}
-                        className="shrink-0 text-black/30 hover:text-black/60"
-                        aria-label="Remove selected file"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={uploading || hasProcessing}
+                        className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-black/20 bg-white py-3 text-sm font-semibold text-black/70 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
                       >
-                        <X className="h-4 w-4" />
+                        <UploadCloud className="h-4 w-4" />
+                        Choose offer document
                       </button>
-                    </div>
-                  ) : (
+                    )}
+
                     <button
                       type="button"
-                      onClick={() => fileInputRef.current?.click()}
-                      disabled={uploading || hasProcessing}
-                      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-black/20 bg-white py-3 text-sm font-semibold text-black/70 transition hover:border-red-300 hover:bg-red-50 hover:text-red-700 disabled:opacity-50"
+                      onClick={handleUpload}
+                      disabled={!selectedFile || uploading || hasProcessing}
+                      className="flex w-full items-center justify-center gap-2 rounded-2xl border border-black/20 bg-white py-3 text-sm font-bold text-black transition hover:bg-black/5 disabled:opacity-40"
                     >
-                      <UploadCloud className="h-4 w-4" />
-                      Choose offer document
+                      {uploading ? 'Uploading...' : 'Upload'}
                     </button>
-                  )}
+
+                    <p className="text-center text-xs text-black/40">
+                      Accepted: PDF, DOC/DOCX, PNG, JPEG. Max 25 MB.
+                    </p>
+                  </div>
+                )}
+              </SurfaceCard>
+
+              {/* Offer Details + Submit to Coordinator */}
+              {canAct && (
+                <SurfaceCard className="p-6">
+                  <h2 className="text-xl font-bold text-black">Offer Details</h2>
+                  <p className="mt-1 text-sm text-black/50">
+                    Fill in your offer details and submit to your coordinator for review. You must
+                    have at least one uploaded document.
+                  </p>
+
+                  <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-black/60" htmlFor="offerDate">
+                        Offer date <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        id="offerDate"
+                        type="date"
+                        value={offerDate}
+                        onChange={(e) => setOfferDate(e.target.value)}
+                        className="rounded-xl border border-black/20 bg-white px-3 py-2 text-sm text-black focus:ring-2 focus:ring-red-500 focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-black/60" htmlFor="startDate">
+                        Start date <span className="text-red-600">*</span>
+                      </label>
+                      <input
+                        id="startDate"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                        className="rounded-xl border border-black/20 bg-white px-3 py-2 text-sm text-black focus:ring-2 focus:ring-red-500 focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-xs font-semibold text-black/60" htmlFor="endDate">
+                        End date
+                      </label>
+                      <input
+                        id="endDate"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        className="rounded-xl border border-black/20 bg-white px-3 py-2 text-sm text-black focus:ring-2 focus:ring-red-500 focus:outline-none"
+                      />
+                    </div>
+                  </div>
+
+                  {submitError && <p className="mt-3 text-sm text-red-600">{submitError}</p>}
 
                   <button
                     type="button"
-                    onClick={handleUpload}
-                    disabled={!selectedFile || uploading || hasProcessing}
-                    className="flex w-full items-center justify-center gap-2 rounded-2xl border border-black/20 bg-white py-3 text-sm font-bold text-black transition hover:bg-black/5 disabled:opacity-40"
+                    onClick={handleSubmitToCoordinator}
+                    disabled={!canSubmitToCoordinator || submitting}
+                    className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-red-600 py-3 text-sm font-bold text-white transition hover:bg-red-700 disabled:opacity-40"
                   >
-                    {uploading ? 'Uploading...' : 'Upload'}
+                    {submitting ? 'Submitting...' : 'Submit to Coordinator'}
                   </button>
-
-                  <p className="text-center text-xs text-black/40">
-                    Accepted: PDF, DOC/DOCX, PNG, JPEG. Max 25 MB.
-                  </p>
-                </div>
+                </SurfaceCard>
               )}
-            </SurfaceCard>
+            </div>
 
-            {/* Offer Details + Submit to Coordinator */}
-            {canAct && (
-              <SurfaceCard className="p-6">
-                <h2 className="text-xl font-bold text-black">Offer Details</h2>
-                <p className="mt-1 text-sm text-black/50">
-                  Fill in your offer details and submit to your coordinator for review. You must
-                  have at least one uploaded document.
-                </p>
-
-                <div className="mt-4 grid gap-4 sm:grid-cols-3">
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-black/60" htmlFor="offerDate">
-                      Offer date <span className="text-red-600">*</span>
-                    </label>
-                    <input
-                      id="offerDate"
-                      type="date"
-                      value={offerDate}
-                      onChange={(e) => setOfferDate(e.target.value)}
-                      className="rounded-xl border border-black/20 bg-white px-3 py-2 text-sm text-black focus:ring-2 focus:ring-red-500 focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-black/60" htmlFor="startDate">
-                      Start date <span className="text-red-600">*</span>
-                    </label>
-                    <input
-                      id="startDate"
-                      type="date"
-                      value={startDate}
-                      onChange={(e) => setStartDate(e.target.value)}
-                      className="rounded-xl border border-black/20 bg-white px-3 py-2 text-sm text-black focus:ring-2 focus:ring-red-500 focus:outline-none"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-xs font-semibold text-black/60" htmlFor="endDate">
-                      End date
-                    </label>
-                    <input
-                      id="endDate"
-                      type="date"
-                      value={endDate}
-                      onChange={(e) => setEndDate(e.target.value)}
-                      className="rounded-xl border border-black/20 bg-white px-3 py-2 text-sm text-black focus:ring-2 focus:ring-red-500 focus:outline-none"
-                    />
-                  </div>
-                </div>
-
-                {submitError && <p className="mt-3 text-sm text-red-600">{submitError}</p>}
-
-                <button
-                  type="button"
-                  onClick={handleSubmitToCoordinator}
-                  disabled={!canSubmitToCoordinator || submitting}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-2xl bg-red-600 py-3 text-sm font-bold text-white transition hover:bg-red-700 disabled:opacity-40"
-                >
-                  {submitting ? 'Submitting...' : 'Submit to Coordinator'}
-                </button>
-              </SurfaceCard>
-            )}
-
-            {internship.coordinatorComment && (
+            {/* Right column — reviewer notes */}
+            <aside className="xl:sticky xl:top-6 xl:self-start">
               <SurfaceCard className="p-6">
                 <h2 className="flex items-center gap-2 text-lg font-bold text-black">
-                  <AlertTriangle className="h-5 w-5 text-red-700" />
-                  Coordinator Feedback
+                  <MessageSquareText className="h-5 w-5 text-red-700" />
+                  Reviewer Notes and Decision
                 </h2>
-                <p className="mt-3 rounded-2xl bg-red-50 p-4 text-sm leading-6 text-red-900">
-                  {internship.coordinatorComment}
-                </p>
-              </SurfaceCard>
-            )}
-
-            {/* Activity Timeline */}
-            <SurfaceCard className="p-6">
-              <p className="mb-1 text-[10px] font-bold tracking-[0.2em] text-red-600 uppercase">
-                Timeline
-              </p>
-              <h2 className="mb-5 text-xl font-bold text-black">Activity</h2>
-              {activityLoading ? (
-                <div className="space-y-4">
-                  {[0, 1, 2].map((i) => (
-                    <div key={i} className="flex gap-3">
-                      <Skeleton className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full" />
-                      <div className="flex-1 space-y-1">
-                        <Skeleton className="h-4 w-40" />
-                        <Skeleton className="h-3 w-24" />
-                      </div>
-                    </div>
-                  ))}
+                <textarea
+                  readOnly
+                  rows={5}
+                  value={internship.coordinatorComment ?? ''}
+                  placeholder="No coordinator feedback yet."
+                  className="mt-4 w-full resize-none rounded-xl border border-black/20 bg-black/5 p-3 text-sm text-black placeholder:text-black/30 focus:outline-none"
+                />
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  <button
+                    type="button"
+                    disabled
+                    className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold ${
+                      internship.status === 'offer_approved'
+                        ? 'border-black bg-black text-white'
+                        : 'border-black/10 bg-white text-black/30'
+                    }`}
+                  >
+                    <Check className="h-4 w-4" /> Approve
+                  </button>
+                  <button
+                    type="button"
+                    disabled
+                    className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold ${
+                      internship.status === 'offer_changes_requested'
+                        ? 'border-amber-400 bg-amber-50 text-amber-700'
+                        : 'border-black/10 bg-white text-black/30'
+                    }`}
+                  >
+                    <RotateCcw className="h-4 w-4" /> Request Changes
+                  </button>
+                  <button
+                    type="button"
+                    disabled
+                    className={`inline-flex h-10 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold ${
+                      internship.status === 'rejected'
+                        ? 'border-red-300 bg-red-50 text-red-700'
+                        : 'border-black/10 bg-white text-black/30'
+                    }`}
+                  >
+                    <X className="h-4 w-4" /> Reject
+                  </button>
                 </div>
-              ) : activity.length === 0 ? (
-                <p className="text-sm text-black/40">No activity recorded yet.</p>
-              ) : (
-                <TimelineFeed items={activity.map(toTimelineItem)} />
-              )}
-            </SurfaceCard>
+              </SurfaceCard>
+            </aside>
           </div>
-
-          {/* Right column — workflow tracker */}
-          <aside className="xl:sticky xl:top-6 xl:self-start">
-            <WorkflowTracker status={internship.status} hasFinalized={hasFinalized} />
-          </aside>
-        </div>
+        </>
       )}
     </div>
   )

@@ -14,7 +14,7 @@ const statusStyles = {
 
 const statusLabels = {
   applied: 'Applied',
-  offer_pending_review: 'In review',
+  offer_pending_review: 'Pending',
   offer_approved: 'Approved',
   offer_changes_requested: 'Action required',
   rejected: 'Rejected',
